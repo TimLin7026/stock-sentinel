@@ -1,5 +1,5 @@
 {
-  "run_time": "2026-11-29 16:28:44",
+  "run_time": "2026-11-29 21:13:12",
   "status": "READY",
   "progress": "全流程清洗審計合格，最新 [20261127] 快照已就緒提供更新！",
   "missing_dates": [],
@@ -26,7 +26,7 @@
     },
     "indicators": {
       "count": 2391,
-      "elapsed": 95.93,
+      "elapsed": 95.6,
       "status": "OK"
     }
   },
@@ -219,7 +219,7 @@
     ]
   },
   "target_date": "20261127",
-  "total_elapsed": 97.69,
+  "total_elapsed": 97.39,
   "snapshot_size_kb": 463.6,
   "next_scheduled_run": "2026/11/30 (週一) 14:40",
   "next_scheduled_iso": "2026-11-30T14:40:00",
