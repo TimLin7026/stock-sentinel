@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261121.02');
+        const appVersion = ref('v2.20261130.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -4685,8 +4685,34 @@ createApp({
                     console.warn("fifo_cache 讀取略過:", e);
                 }
 
-                // 結算紀錄以權威快取為主，若無快取則以動態運算 fallbackHedged 備援
-                hedgedRecords.value = dbHedged.length > 0 ? dbHedged : fallbackHedged;
+                // 🎯 核心升級：以全量交易流水帳 trade_log 即時推算之 fallbackHedged 為最高權威！
+                // 徹底打破因殘留之陳年舊快取 dbHedged 導致最新賣出交易（如賣出聯華）被永遠忽視的致命問題
+                hedgedRecords.value = fallbackHedged.length > 0 ? fallbackHedged : dbHedged;
+
+                // 🔄 雙向閉環：將最新推算出的對沖紀錄與庫存同步刷新至 SQLite fifo_cache 表
+                try {
+                    if (dbInstance && fallbackHedged.length > 0) {
+                        const stockHedgeMap = {};
+                        fallbackHedged.forEach(rec => {
+                            const sc = String(rec.code || '').trim().padStart(4, '0');
+                            if (!stockHedgeMap[sc]) stockHedgeMap[sc] = [];
+                            stockHedgeMap[sc].push(rec);
+                        });
+                        Object.keys(stockHedgeMap).forEach(sc => {
+                            const cachePayload = {
+                                data: {
+                                    hedged_history: stockHedgeMap[sc]
+                                }
+                            };
+                            dbInstance.run(
+                                "INSERT OR REPLACE INTO fifo_cache (stock_code, cache_data) VALUES (?, ?)",
+                                [sc, JSON.stringify(cachePayload)]
+                            );
+                        });
+                    }
+                } catch (eCacheSync) {
+                    console.warn("fifo_cache 回寫警告:", eCacheSync);
+                }
 
                 recentTradeLogs.value = parsedTrades;
 
@@ -6456,13 +6482,36 @@ createApp({
             });
         };
 
-        // ─── 判定專題戰報時效性 (以雲端大腦產出時間為分界：>= 大腦產出時間為新鮮 ✅，否則為過期 ⚠️) ───
+        // ─── 🎯 獨立專題時效判定引擎：以自然日/最新開市日為準，解綁台股盤後大腦快照時間 ───
         const isTopicReportFresh = (topicKey) => {
             const tk = topicKey || macroSubTab.value || 'global';
             const rep = topicReports.value[tk];
             if (!rep || !rep.content) return false;
             const rawTime = rep.time || '';
-            return computeReportFreshness(rawTime, true);
+            const digits = String(rawTime).replace(/\D/g, '');
+            if (!digits || digits.length < 8) return false;
+
+            const reportDate8 = digits.slice(0, 8); // YYYYMMDD
+            const now = new Date();
+            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const twNow = new Date(utc + (3600000 * 8));
+            const pad = (n) => String(n).padStart(2, '0');
+            const today8 = `${twNow.getFullYear()}${pad(twNow.getMonth() + 1)}${pad(twNow.getDate())}`;
+
+            // 1. 若戰報產出日期就是今天，必然新鮮
+            if (reportDate8 === today8) return true;
+
+            // 2. 若為開市日，取得最新市場交易日
+            const mDay = String((marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').replace(/\D/g, '').slice(0, 8);
+            if (mDay && reportDate8 >= mDay) return true;
+
+            // 3. 時間差緩衝：24 小時內產出的戰報一律視為新鮮
+            const repTs = Number(rep.ts) || new Date(rawTime).getTime() || 0;
+            if (repTs > 0 && (twNow.getTime() - repTs) < (24 * 60 * 60 * 1000)) {
+                return true;
+            }
+
+            return false;
         };
 
         // ─── 格式化專題戰報顯示日期時間 (標準 YYYY/MM/DD HH:mm，對齊個股短評規格) ───
@@ -7267,7 +7316,7 @@ createApp({
         // ⚡ 全域四大戰報一鍵勾選批次派工 (GAS 雲端佇列 + Drive 存檔)
         // ==========================================
         const showBatchTopicModal = ref(false);
-        const selectedBatchTopics = ref(['global', 'tw', 'etf', 'macro']);
+        const selectedBatchTopics = ref([]);
         const selectedBatchTopicModel = ref(localStorage.getItem('sentinel_last_topic_model') || 'gemini-3.5-flash-lite');
         const isDispatchingBatchTopics = ref(false);
         const isFetchingCloudTopics = ref(false);
@@ -8703,11 +8752,20 @@ createApp({
 
             if (!restoredUncompleted) {
                 selectBatchOnlyExpired();
+            } else {
+                // 若有還原未完成個股，專題部分仍只精確勾選過期項，絕不無腦全選
+                selectedBatchTopics.value = batchTopicOptions
+                    .filter(t => !isTopicReportFresh(t.key))
+                    .map(t => t.key);
             }
 
             // 🌐 打開彈窗時即時靜默刷新雲端全域專題戰報，確保時效徽章 100% 同步
             if (typeof fetchCloudTopicReports === 'function') {
                 fetchCloudTopicReports(true).then(() => {
+                    // 雲端最新專題拉回後，重新精確校準專題勾選狀態：最新的一律不勾！
+                    selectedBatchTopics.value = batchTopicOptions
+                        .filter(t => !isTopicReportFresh(t.key))
+                        .map(t => t.key);
                     if (!restoredUncompleted) {
                         selectBatchOnlyExpired();
                     }
