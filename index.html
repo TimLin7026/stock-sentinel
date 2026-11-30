@@ -2667,9 +2667,11 @@
                 </div>
 
                 <!-- 📱 模式一：直式單欄佈局 (Portrait Layout，上下頂天立地) -->
-                <div v-if="batchModalOrientation === 'portrait'" class="p-3 space-y-3 flex flex-col flex-1 min-h-0 overflow-hidden">
-                    <!-- 📊 雲端推導即時進度儀表板 (常駐顯示) -->
-                    <div class="p-3 rounded-2xl border transition-all flex-shrink-0"
+                <div v-if="batchModalOrientation === 'portrait'" class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                    <!-- 隨頁自然滾動容器 (儀表板 + 全域戰報 + 篩選器 + 個股全數在此自然滾動，滑動時向上移出釋放 85%+ 滿版個股空間) -->
+                    <div class="p-3 space-y-3 flex-1 overflow-y-auto no-scrollbar min-h-0">
+                    <!-- 📊 雲端推導即時進度儀表板 -->
+                    <div class="p-3 rounded-2xl border transition-all"
                      :class="isCloudBatchRunning 
                         ? 'bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 border-sky-500/40 shadow-sm'
                         : (cloudBatchStatus && cloudBatchStatus.status === 'completed' && cloudBatchStatus.completedCount > 0
@@ -2774,7 +2776,7 @@
                 </div>
 
                 <!-- 🌐 全域四大市場專題勾選區 (支援合併批次派工) -->
-                <div class="p-2.5 rounded-2xl border flex-shrink-0 space-y-1.5"
+                <div class="p-2.5 rounded-2xl border space-y-1.5"
                      :class="theme === 'dark' ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-100/70 border-slate-200'">
                     <div class="flex items-center justify-between text-xs font-bold"
                          :class="theme === 'dark' ? 'text-slate-300' : 'text-slate-700'">
@@ -2822,7 +2824,7 @@
                 </div>
 
                 <!-- 快速過濾列 (證券商 + 名冊類別) -->
-                <div class="space-y-2 flex-shrink-0">
+                <div class="space-y-2">
                     <div class="grid grid-cols-2 gap-2 text-xs">
                         <div>
                             <label class="block text-[10px] font-semibold text-slate-400 mb-1">證券商過濾：</label>
@@ -2870,8 +2872,8 @@
                     </div>
                 </div>
 
-                <!-- 待選個股清單 (可捲動區，解除硬編碼高度以自適應手機螢幕) -->
-                <div class="flex-1 overflow-y-auto no-scrollbar space-y-1.5 pr-0.5 min-h-0">
+                <!-- 待選個股清單 (隨頁流式排列，釋放 85%+ 垂直空間) -->
+                <div class="space-y-1.5 pr-0.5">
                     <div v-for="stk in filteredBatchCandidateStocks" :key="stk.uid || (stk.code + '_' + (stk.broker || '關注'))"
                          @click="toggleBatchStock(stk)"
                          :class="isBatchStockSelected(stk) 
@@ -2911,10 +2913,11 @@
                     <div v-if="filteredBatchCandidateStocks.length === 0" class="text-center py-8 text-slate-400 text-xs">
                         目前條件下無符合之股票
                     </div>
-                </div>
+                </div> <!-- 結束待選個股清單 -->
+                </div> <!-- 結束隨頁自然滾動容器 (overflow-y-auto) -->
 
-                <!-- 底部派工與提示 (📱 注入 Safe Area 邊距，防範手機底部導航列與 Home Indicator 遮擋) -->
-                <div class="pt-2.5 border-t flex-shrink-0 space-y-2 select-none" 
+                <!-- 底部派工與提示 (📱 固定吸底，注入 px-3 左右內距與 Safe Area 邊距) -->
+                <div class="px-3 pt-2.5 border-t flex-shrink-0 space-y-2 select-none" 
                      :class="theme === 'dark' ? 'border-slate-800 bg-[#0b0f19]' : 'border-slate-200 bg-slate-50'"
                      style="padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.85rem));">
                     <div class="text-[10px] text-slate-400 leading-tight flex items-center justify-between">
@@ -3996,6 +3999,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261130.01"></script>
+    <script src="app.js?v=2.20261130.02"></script>
 </body>
 </html>
