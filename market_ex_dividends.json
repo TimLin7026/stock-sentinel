@@ -1,13 +1,13 @@
 {
-  "updatedAt": "2026-11-30 13:17:12",
-  "count": 15,
+  "updatedAt": "2026-12-01 06:51:18",
+  "count": 17,
   "items": [
     {
       "code": "00958B",
       "name": "永豐ESG銀行債15+",
       "market": "上櫃",
       "exDate": "2026-11-24",
-      "daysLeft": -6,
+      "daysLeft": -7,
       "exType": "除息",
       "cashDividend": 0.042,
       "dividendYield": ""
@@ -17,7 +17,7 @@
       "name": "國泰收益非投等債",
       "market": "上櫃",
       "exDate": "2026-11-24",
-      "daysLeft": -6,
+      "daysLeft": -7,
       "exType": "除息",
       "cashDividend": 0.077,
       "dividendYield": ""
@@ -27,7 +27,7 @@
       "name": "達爾膚",
       "market": "上櫃",
       "exDate": "2026-11-26",
-      "daysLeft": -4,
+      "daysLeft": -5,
       "exType": "除息",
       "cashDividend": 4.0,
       "dividendYield": ""
@@ -37,7 +37,7 @@
       "name": "FT金融債10+",
       "market": "上櫃",
       "exDate": "2026-12-01",
-      "daysLeft": 1,
+      "daysLeft": 0,
       "exType": "除息",
       "cashDividend": 0.02,
       "dividendYield": ""
@@ -47,7 +47,7 @@
       "name": "豪展",
       "market": "上櫃",
       "exDate": "2026-12-01",
-      "daysLeft": 1,
+      "daysLeft": 0,
       "exType": "除息",
       "cashDividend": 0.5,
       "dividendYield": ""
@@ -57,9 +57,9 @@
       "name": "凱基A級公司債",
       "market": "上櫃",
       "exDate": "2026-12-02",
-      "daysLeft": 2,
+      "daysLeft": 1,
       "exType": "除息",
-      "cashDividend": 0.0,
+      "cashDividend": 0.063,
       "dividendYield": ""
     },
     {
@@ -67,9 +67,9 @@
       "name": "統一ESG投等債15+",
       "market": "上櫃",
       "exDate": "2026-12-02",
-      "daysLeft": 2,
+      "daysLeft": 1,
       "exType": "除息",
-      "cashDividend": 0.0,
+      "cashDividend": 0.068,
       "dividendYield": ""
     },
     {
@@ -77,7 +77,7 @@
       "name": "大華投等美債15Y+",
       "market": "上櫃",
       "exDate": "2026-12-03",
-      "daysLeft": 3,
+      "daysLeft": 2,
       "exType": "除息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -87,7 +87,7 @@
       "name": "大華優利美公債20",
       "market": "上櫃",
       "exDate": "2026-12-03",
-      "daysLeft": 3,
+      "daysLeft": 2,
       "exType": "除息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -97,7 +97,7 @@
       "name": "大華優利美A債15",
       "market": "上櫃",
       "exDate": "2026-12-03",
-      "daysLeft": 3,
+      "daysLeft": 2,
       "exType": "除息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -107,7 +107,7 @@
       "name": "欣技",
       "market": "上櫃",
       "exDate": "2026-12-03",
-      "daysLeft": 3,
+      "daysLeft": 2,
       "exType": "除權",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -117,7 +117,7 @@
       "name": "新應材",
       "market": "上櫃",
       "exDate": "2026-12-04",
-      "daysLeft": 4,
+      "daysLeft": 3,
       "exType": "除息",
       "cashDividend": 4.5,
       "dividendYield": ""
@@ -127,7 +127,7 @@
       "name": "寬宏藝術",
       "market": "上櫃",
       "exDate": "2026-12-10",
-      "daysLeft": 10,
+      "daysLeft": 9,
       "exType": "除權",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -137,7 +137,7 @@
       "name": "裕山",
       "market": "上櫃",
       "exDate": "2026-12-10",
-      "daysLeft": 10,
+      "daysLeft": 9,
       "exType": "除權",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -147,9 +147,29 @@
       "name": "森鉅",
       "market": "上櫃",
       "exDate": "2026-12-10",
-      "daysLeft": 10,
+      "daysLeft": 9,
       "exType": "除息",
       "cashDividend": 1.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "6725",
+      "name": "矽科宏晟",
+      "market": "上櫃",
+      "exDate": "2026-12-11",
+      "daysLeft": 10,
+      "exType": "除權",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "8299",
+      "name": "群聯",
+      "market": "上櫃",
+      "exDate": "2026-12-15",
+      "daysLeft": 14,
+      "exType": "除息",
+      "cashDividend": 60.47193016,
       "dividendYield": ""
     }
   ]
