@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-01 08:32:04",
-  "count": 17,
+  "updatedAt": "2026-12-01 13:16:17",
+  "count": 42,
   "items": [
     {
       "code": "00958B",
@@ -33,6 +33,26 @@
       "dividendYield": ""
     },
     {
+      "code": "00939",
+      "name": "統一台灣高息動能",
+      "market": "上市",
+      "exDate": "2026-12-01",
+      "daysLeft": 0,
+      "exType": "息",
+      "cashDividend": 0.15,
+      "dividendYield": ""
+    },
+    {
+      "code": "00984D",
+      "name": "主動聯博全球非投",
+      "market": "上市",
+      "exDate": "2026-12-01",
+      "daysLeft": 0,
+      "exType": "息",
+      "cashDividend": 0.085,
+      "dividendYield": ""
+    },
+    {
       "code": "00986B",
       "name": "FT金融債10+",
       "market": "上櫃",
@@ -50,6 +70,16 @@
       "daysLeft": 0,
       "exType": "除息",
       "cashDividend": 0.5,
+      "dividendYield": ""
+    },
+    {
+      "code": "00406A",
+      "name": "主動中信台灣收益",
+      "market": "上市",
+      "exDate": "2026-12-02",
+      "daysLeft": 1,
+      "exType": "息",
+      "cashDividend": 0.138,
       "dividendYield": ""
     },
     {
@@ -71,6 +101,56 @@
       "exType": "除息",
       "cashDividend": 0.068,
       "dividendYield": ""
+    },
+    {
+      "code": "00946",
+      "name": "群益科技高息成長",
+      "market": "上市",
+      "exDate": "2026-12-03",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.058,
+      "dividendYield": ""
+    },
+    {
+      "code": "00953B",
+      "name": "群益優選非投等債",
+      "market": "上市",
+      "exDate": "2026-12-03",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.067,
+      "dividendYield": ""
+    },
+    {
+      "code": "00985B",
+      "name": "群益ESG投等債0-5",
+      "market": "上市",
+      "exDate": "2026-12-03",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.053,
+      "dividendYield": ""
+    },
+    {
+      "code": "020038",
+      "name": "元大ESG配息N",
+      "market": "上市",
+      "exDate": "2026-12-03",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.491,
+      "dividendYield": ""
+    },
+    {
+      "code": "1437",
+      "name": "勤益控",
+      "market": "上市",
+      "exDate": "2026-12-03",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.624652,
+      "dividendYield": "3.25%"
     },
     {
       "code": "00959B",
@@ -113,6 +193,36 @@
       "dividendYield": ""
     },
     {
+      "code": "2345",
+      "name": "智邦",
+      "market": "上市",
+      "exDate": "2026-12-04",
+      "daysLeft": 3,
+      "exType": "權",
+      "cashDividend": 0.0,
+      "dividendYield": "0.93%"
+    },
+    {
+      "code": "3701",
+      "name": "大眾控",
+      "market": "上市",
+      "exDate": "2026-12-04",
+      "daysLeft": 3,
+      "exType": "息",
+      "cashDividend": 0.199892,
+      "dividendYield": "0.31%"
+    },
+    {
+      "code": "7780",
+      "name": "大研生醫*",
+      "market": "上市",
+      "exDate": "2026-12-04",
+      "daysLeft": 3,
+      "exType": "息",
+      "cashDividend": 0.141372,
+      "dividendYield": "10.18%"
+    },
+    {
       "code": "4749",
       "name": "新應材",
       "market": "上櫃",
@@ -120,6 +230,96 @@
       "daysLeft": 3,
       "exType": "除息",
       "cashDividend": 4.5,
+      "dividendYield": ""
+    },
+    {
+      "code": "2646",
+      "name": "星宇航空",
+      "market": "上市",
+      "exDate": "2026-12-07",
+      "daysLeft": 6,
+      "exType": "權",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "00400A",
+      "name": "主動國泰動能高息",
+      "market": "上市",
+      "exDate": "2026-12-08",
+      "daysLeft": 7,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "4414",
+      "name": "如興",
+      "market": "上市",
+      "exDate": "2026-12-08",
+      "daysLeft": 7,
+      "exType": "息",
+      "cashDividend": 0.00915,
+      "dividendYield": "1.66%"
+    },
+    {
+      "code": "4912",
+      "name": "聯德控股-KY",
+      "market": "上市",
+      "exDate": "2026-12-08",
+      "daysLeft": 7,
+      "exType": "息",
+      "cashDividend": 1.0,
+      "dividendYield": "1.17%"
+    },
+    {
+      "code": "6277",
+      "name": "宏正",
+      "market": "上市",
+      "exDate": "2026-12-08",
+      "daysLeft": 7,
+      "exType": "息",
+      "cashDividend": 2.3,
+      "dividendYield": "5.19%"
+    },
+    {
+      "code": "00940",
+      "name": "元大台灣價值高息",
+      "market": "上市",
+      "exDate": "2026-12-10",
+      "daysLeft": 9,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "2330",
+      "name": "台積電",
+      "market": "上市",
+      "exDate": "2026-12-10",
+      "daysLeft": 9,
+      "exType": "息",
+      "cashDividend": 7.000001,
+      "dividendYield": "0.96%"
+    },
+    {
+      "code": "6438",
+      "name": "迅得",
+      "market": "上市",
+      "exDate": "2026-12-10",
+      "daysLeft": 9,
+      "exType": "息",
+      "cashDividend": 3.0,
+      "dividendYield": "3.52%"
+    },
+    {
+      "code": "6657",
+      "name": "華安",
+      "market": "上市",
+      "exDate": "2026-12-10",
+      "daysLeft": 9,
+      "exType": "權",
+      "cashDividend": 0.0,
       "dividendYield": ""
     },
     {
@@ -153,12 +353,62 @@
       "dividendYield": ""
     },
     {
+      "code": "2236",
+      "name": "百達-KY",
+      "market": "上市",
+      "exDate": "2026-12-11",
+      "daysLeft": 10,
+      "exType": "權息",
+      "cashDividend": 0.386678,
+      "dividendYield": "0.74%"
+    },
+    {
+      "code": "6994",
+      "name": "富威電力",
+      "market": "上市",
+      "exDate": "2026-12-11",
+      "daysLeft": 10,
+      "exType": "息",
+      "cashDividend": 0.6067,
+      "dividendYield": "3.87%"
+    },
+    {
       "code": "6725",
       "name": "矽科宏晟",
       "market": "上櫃",
       "exDate": "2026-12-11",
       "daysLeft": 10,
       "exType": "除權",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "00401A",
+      "name": "主動摩根台灣鑫收",
+      "market": "上市",
+      "exDate": "2026-12-14",
+      "daysLeft": 13,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "00936",
+      "name": "台新永續高息中小",
+      "market": "上市",
+      "exDate": "2026-12-15",
+      "daysLeft": 14,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "00962",
+      "name": "台新AI優息動能",
+      "market": "上市",
+      "exDate": "2026-12-15",
+      "daysLeft": 14,
+      "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
     },
