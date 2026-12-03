@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261130.02');
+        const appVersion = ref('v2.20261203.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -318,17 +318,18 @@ createApp({
         const fetchExDividendsData = async () => {
             try {
                 let exData = null;
+                // 🎯 優先讀取 GitHub Raw 最新檔案 (繞過 [skip ci] 導致 GitHub Pages 靜態檔停滯的問題)
                 try {
-                    const res = await fetch(`./market_ex_dividends.json?_t=${Date.now()}`, { cache: 'no-store' });
+                    const rawUrl = `https://raw.githubusercontent.com/TimLin7026/stock-sentinel/main/market_ex_dividends.json?_t=${Date.now()}`;
+                    const res = await fetch(rawUrl, { cache: 'no-store' });
                     if (res.ok) exData = await res.json();
                 } catch (e) {
-                    console.warn('本機 market_ex_dividends.json 讀取失敗，嘗試備用路徑...', e);
+                    console.warn('雲端 Raw market_ex_dividends.json 讀取失敗，降級嘗試本機靜態路徑...', e);
                 }
 
                 if (!exData) {
                     try {
-                        const rawUrl = `https://raw.githubusercontent.com/TimLin7026/stock-sentinel/main/market_ex_dividends.json?_t=${Date.now()}`;
-                        const res = await fetch(rawUrl, { cache: 'no-store' });
+                        const res = await fetch(`./market_ex_dividends.json?_t=${Date.now()}`, { cache: 'no-store' });
                         if (res.ok) exData = await res.json();
                     } catch (e) {}
                 }
@@ -356,10 +357,24 @@ createApp({
 
         const getExDividendsBadge = (code) => {
             if (!code || !exDividendsMap.value) return null;
-            const item = exDividendsMap.value[String(code).trim()];
+            const cleanCode = String(code).trim();
+            const item = exDividendsMap.value[cleanCode];
             if (!item) return null;
+
+            // 🎯 以台灣時區 (UTC+8) 當日日期與除息基準日即時動態計算倒數天數，絕不依賴靜態快取 daysLeft
+            let calcDaysLeft = typeof item.daysLeft === 'number' ? item.daysLeft : 0;
+            if (item.exDate && /^\d{4}-\d{2}-\d{2}$/.test(String(item.exDate).trim())) {
+                const now = new Date();
+                const twMs = now.getTime() + (now.getTimezoneOffset() * 60000) + (8 * 3600000);
+                const twDate = new Date(twMs);
+                const twTodayUtc = Date.UTC(twDate.getFullYear(), twDate.getMonth(), twDate.getDate());
+                const [ey, em, ed] = String(item.exDate).trim().split('-').map(Number);
+                const exDateUtc = Date.UTC(ey, em - 1, ed);
+                calcDaysLeft = Math.round((exDateUtc - twTodayUtc) / 86400000);
+            }
+
             // 🎯 配合 Gem 戰報收斂至「過去 10 天內剛除息 ～ 未來 14 天內即將除息」
-            if (typeof item.daysLeft === 'number' && (item.daysLeft < -10 || item.daysLeft > 14)) return null;
+            if (calcDaysLeft < -10 || calcDaysLeft > 14) return null;
 
             const typeStr = item.exType && item.exType.includes('權') && item.exType.includes('息') ? '除權息' 
                           : (item.exType && item.exType.includes('權') ? '除權' : '除息');
@@ -370,24 +385,43 @@ createApp({
                 if (parts.length === 3) shortDate = `${parts[1]}/${parts[2]}`;
             }
 
+            // 精準格式化配息金額 (保留 ETF 如 0.138 / 0.033 等小數點位數)
+            const cashNum = Number(item.cashDividend) || 0;
             let valStr = '';
-            if (item.cashDividend && Number(item.cashDividend) > 0) {
-                valStr = `$${Number(item.cashDividend).toFixed(2).replace(/\.?0+$/, '')}`;
+            if (cashNum > 0) {
+                valStr = `$${cashNum.toFixed(4).replace(/\.?0+$/, '')}`;
             }
-            const yieldStr = item.dividendYield ? ` (${item.dividendYield})` : '';
+
+            // 若無官方殖利率且有配息金額，即時以現價/快照收盤價試算單次配息殖利率
+            let resolvedYield = item.dividendYield || '';
+            if (!resolvedYield && cashNum > 0) {
+                let refPrice = 0;
+                if (currentMarketSnapshotData && currentMarketSnapshotData[cleanCode]) {
+                    refPrice = Number(currentMarketSnapshotData[cleanCode].p || currentMarketSnapshotData[cleanCode].close || currentMarketSnapshotData[cleanCode].price) || 0;
+                }
+                if (!refPrice && Array.isArray(stockList.value)) {
+                    const matchedStk = stockList.value.find(s => String(s.code).trim() === cleanCode && Number(s.price) > 0);
+                    if (matchedStk) refPrice = Number(matchedStk.price) || 0;
+                }
+                if (refPrice > 0) {
+                    resolvedYield = `單次 ${((cashNum / refPrice) * 100).toFixed(2)}%`;
+                }
+            }
+            const yieldStr = resolvedYield ? ` (${resolvedYield})` : '';
 
             let daysText = '';
-            if (item.daysLeft === 0) daysText = '今日';
-            else if (item.daysLeft > 0) daysText = `${item.daysLeft}天後`;
-            else daysText = `${Math.abs(item.daysLeft)}天前`;
+            if (calcDaysLeft === 0) daysText = '今日';
+            else if (calcDaysLeft > 0) daysText = `${calcDaysLeft}天後`;
+            else daysText = `${Math.abs(calcDaysLeft)}天前`;
 
+            const emptyDivLabel = typeStr.includes('權') && !typeStr.includes('息') ? '除權配股' : '待公告';
             const badgeText = `${shortDate} ${typeStr}${valStr ? ' ' + valStr : ''}${yieldStr}`;
-            const tooltip = `【${item.name || code} ${typeStr}提醒】\n除權息基準日：${item.exDate} (${daysText})\n每股配息：${valStr || '無或除權'}\n殖利率參考：${item.dividendYield || '暫無'}`;
+            const tooltip = `【${item.name || code} ${typeStr}提醒】\n除權息基準日：${item.exDate} (${daysText})\n每股配息：${valStr || emptyDivLabel}\n殖利率參考：${resolvedYield || '暫無'}`;
 
             return {
                 badgeText,
                 tooltip,
-                item
+                item: { ...item, daysLeft: calcDaysLeft, dividendYield: resolvedYield }
             };
         };
         const expandedStockUids = ref(new Set()); // 展開卡片集合 (以 code_broker 為唯一 UID)
@@ -5125,14 +5159,16 @@ createApp({
             const profit = Math.round(totalMarket - totalCost);
             const rate = totalCost > 0 ? ((profit / totalCost) * 100).toFixed(2) : '0.00';
 
-            // 依選定券商計算歷史已實現收益 (歷史銷帳)
+            // 依選定券商計算歷史已實現收益與對沖買入總成本 (歷史銷帳)
             const currentBroker = selectedBrokerFilter.value;
             const validHedged = hedgedRecords.value.filter(r => {
                 if (currentBroker === '全部') return true;
                 return r.broker === currentBroker;
             });
             const totalRealized = Math.round(validHedged.reduce((sum, r) => sum + (Number(r.profit) || 0), 0));
-            // 全域綜合投資報酬率 ROI = ((未實現 + 已實現) / 總成本) * 100
+            const realizedCost = Math.round(validHedged.reduce((sum, r) => sum + (Number(r.buyCost) || 0), 0));
+            const realizedRate = realizedCost > 0 ? ((totalRealized / realizedCost) * 100).toFixed(2) : '0.00';
+            // 全域綜合投資報酬率 ROI (保留欄位相容)
             const totalRoi = totalCost > 0 ? (((profit + totalRealized) / totalCost) * 100).toFixed(2) : '0.00';
 
             return {
@@ -5141,6 +5177,8 @@ createApp({
                 unrealizedProfit: profit,
                 unrealizedProfitRate: rate,
                 realizedProfit: totalRealized,
+                realizedCost: realizedCost,
+                realizedProfitRate: realizedRate,
                 totalRoi: totalRoi,
                 hedgedCount: validHedged.length
             };
@@ -8715,60 +8753,21 @@ createApp({
             batchFilterBroker.value = '全部';
             batchFilterCategory.value = '全部';
 
-            // 🎯 防呆恢復：若有上次派工未完成的股票清單，優先自動勾選未完成股票！
-            let restoredUncompleted = false;
+            // 🧹 清除歷史殘留之舊派工名單，確保 100% 以當前資料時間判定過期勾選 (所見即所選，絕不漏勾)
             try {
-                // 🛑 若雲端已經完工 (completed)，代表本次派工已產出完畢，不需再勾選未完成股票
-                const isCompleted = cloudBatchStatus.value && cloudBatchStatus.value.status === 'completed';
-                if (!isCompleted) {
-                    const rawLast = localStorage.getItem('sentinel_last_dispatched_codes');
-                    if (rawLast) {
-                        const lastCodes = JSON.parse(rawLast);
-                        if (Array.isArray(lastCodes) && lastCodes.length > 0) {
-                            const validCandidates = (filteredBatchCandidateStocks.value || []).map(s => s.uid);
-                            const matched = [];
-                            const matchedSet = new Set();
-                            lastCodes.forEach(c => {
-                                if (validCandidates.includes(c) && !matchedSet.has(c)) {
-                                    matched.push(c);
-                                    matchedSet.add(c);
-                                } else {
-                                    // 相容歷史純代碼，找尋尚未匹配的候選個股 (避免同代碼被同一券商重複搶先匹配)
-                                    const found = (filteredBatchCandidateStocks.value || []).find(s => s.code === c && !matchedSet.has(s.uid));
-                                    if (found) {
-                                        matched.push(found.uid);
-                                        matchedSet.add(found.uid);
-                                    }
-                                }
-                            });
-                            if (matched.length > 0) {
-                                selectedBatchStocks.value = matched;
-                                restoredUncompleted = true;
-                            }
-                        }
-                    }
-                }
-            } catch (eRestore) {}
+                localStorage.removeItem('sentinel_last_dispatched_codes');
+            } catch (eClearOld) {}
 
-            if (!restoredUncompleted) {
-                selectBatchOnlyExpired();
-            } else {
-                // 若有還原未完成個股，專題部分仍只精確勾選過期項，絕不無腦全選
-                selectedBatchTopics.value = batchTopicOptions
-                    .filter(t => !isTopicReportFresh(t.key))
-                    .map(t => t.key);
-            }
+            // 🎯 統一以當前資料時間判定：凡是過期個股與過期全域專題一律預設勾選
+            selectBatchOnlyExpired();
 
-            // 🌐 打開彈窗時即時靜默刷新雲端全域專題戰報，確保時效徽章 100% 同步
+            // 🌐 打開彈窗時即時靜默刷新雲端全域專題戰報，確保時效徽章與時間 100% 同步
             if (typeof fetchCloudTopicReports === 'function') {
                 fetchCloudTopicReports(true).then(() => {
-                    // 雲端最新專題拉回後，重新精確校準專題勾選狀態：最新的一律不勾！
+                    // 雲端最新專題拉回後，重新精確校準專題勾選狀態：最新的一律不勾、過期的自動勾選
                     selectedBatchTopics.value = batchTopicOptions
                         .filter(t => !isTopicReportFresh(t.key))
                         .map(t => t.key);
-                    if (!restoredUncompleted) {
-                        selectBatchOnlyExpired();
-                    }
                 }).catch(() => {});
             }
 
@@ -8935,13 +8934,10 @@ createApp({
                 // ⏳ 短暫等待 800ms 確保 HTTP 請求已抵達 Google 伺服器
                 await new Promise(r => setTimeout(r, 800));
 
-                // 💾 核心防呆記錄：將本次派工的股票 UID (股票_券商) 存入 localStorage
-                if (payloadStocks.length > 0) {
-                    const dispatchedCodes = payloadStocks.map(s => s.uid || (s.code + '_' + (s.broker || '關注')));
-                    try {
-                        localStorage.setItem('sentinel_last_dispatched_codes', JSON.stringify(dispatchedCodes));
-                    } catch (eStoreCodes) {}
-                }
+                // 🧹 清除舊版殘留派工清單 key（改為每次開窗純依當前戰報時間判定過期勾選）
+                try {
+                    localStorage.removeItem('sentinel_last_dispatched_codes');
+                } catch (eClearCodes) {}
 
                 fetchCloudBatchStatus();
                 showBatchDispatchModal.value = false;
@@ -11994,38 +11990,16 @@ createApp({
                 markAsSynced();
                 lastAutoSyncAttemptTs = Date.now();
 
-                // 🎯 核心防呆：自動比對上次送出名單，若有未完成股票自動勾選！
-                let uncompletedCodes = [];
+                // 🧹 清除舊版派工暫存名單：批次派工改以每次開啟時「當前資料時間是否過期」自動勾選
                 try {
-                    const rawLast = localStorage.getItem('sentinel_last_dispatched_codes');
-                    if (rawLast) {
-                        const lastDispatched = JSON.parse(rawLast);
-                        if (Array.isArray(lastDispatched) && lastDispatched.length > 0) {
-                            uncompletedCodes = lastDispatched.filter(code => !mergedCodesThisRound.has(code));
-                            if (uncompletedCodes.length > 0) {
-                                selectedBatchStocks.value = uncompletedCodes;
-                                localStorage.setItem('sentinel_last_dispatched_codes', JSON.stringify(uncompletedCodes));
-                            } else {
-                                selectedBatchStocks.value = [];
-                                localStorage.removeItem('sentinel_last_dispatched_codes');
-                            }
-                        }
-                    }
-                } catch (eCheckUncompleted) {
-                    console.warn("比對未完成股票例外:", eCheckUncompleted);
-                }
+                    localStorage.removeItem('sentinel_last_dispatched_codes');
+                } catch (eClearUncompleted) {}
 
                 const brainDate = marketSyncMeta.value.marketDate ? `${marketSyncMeta.value.marketDate} 盤後` : '未同步';
                 const brainTotal = marketSyncMeta.value.totalStocks ? `${marketSyncMeta.value.totalStocks} 檔` : '---';
                 const brainGenTime = marketSyncMeta.value.cloudGeneratedAt || '---';
 
-                const cleanUncompleted = uncompletedCodes.map(c => String(c).split('_')[0]);
-                const uncompletedStr = cleanUncompleted.length > 5 
-                    ? `${cleanUncompleted.slice(0, 5).join(', ')}... 等共 ${cleanUncompleted.length} 檔` 
-                    : cleanUncompleted.join(', ');
-                const uncompletedNote = uncompletedCodes.length > 0 
-                    ? `\n⚡【未完待續】上次尚餘 ${uncompletedCodes.length} 檔 (${uncompletedStr})，已自動打勾！` 
-                    : '';
+                const uncompletedNote = '';
                 syncStatus.value.percent = 100;
                 syncStatus.value.message = '同步完成！';
                 await new Promise(r => setTimeout(r, 250));

@@ -720,20 +720,40 @@
                             </div>
                         </div>
 
-                        <!-- 5. 全域投資報酬率 (全寬橫向卡片) -->
-                        <div :class="[
-                            theme === 'dark' ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200 shadow-xs',
-                            Number(summary.totalRoi) >= 0 ? 'border-l-4 border-l-rose-500' : 'border-l-4 border-l-emerald-500'
-                        ]" class="border rounded-xl p-3 flex justify-between items-center">
-                            <div>
-                                <div class="text-[11px] font-bold text-slate-400 flex items-center space-x-1">
+                        <!-- 5. 投資報酬率雙軌拆分 (未實現投報率 / 已實現投報率) -->
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <!-- 5A. 未實現投報率 (在編庫存) -->
+                            <div :class="[
+                                theme === 'dark' ? 'bg-slate-900/90 border-slate-800' : 'bg-white border-slate-200 shadow-xs',
+                                Number(summary.unrealizedProfitRate) >= 0 ? 'border-l-4 border-l-rose-500' : 'border-l-4 border-l-emerald-500'
+                            ]" class="border rounded-xl p-3 flex flex-col justify-between">
+                                <div class="text-[11px] font-bold text-slate-400 flex items-center space-x-1 truncate">
                                     <i class="fa-solid fa-chart-line text-sky-500 text-[10px]"></i>
-                                    <span>{{ selectedBrokerFilter === '全部' ? '全域總資產' : selectedBrokerFilter }} · 投資報酬率</span>
+                                    <span class="truncate">未實現投報率</span>
                                 </div>
-                                <div class="text-[10px] text-slate-400 mt-0.5">綜合計算：(未實現 + 已實現) / 總成本</div>
+                                <div class="text-lg font-black font-mono tracking-tight mt-1" :class="Number(summary.unrealizedProfitRate) >= 0 ? 'text-rose-500' : 'text-emerald-500'">
+                                    {{ Number(summary.unrealizedProfitRate) >= 0 ? '+' : '' }}{{ summary.unrealizedProfitRate }}%
+                                </div>
+                                <div class="text-[10px] text-slate-400 mt-0.5 truncate">未實現 / 持有成本</div>
                             </div>
-                            <div class="text-xl font-black font-mono tracking-tight" :class="Number(summary.totalRoi) >= 0 ? 'text-rose-500' : 'text-emerald-500'">
-                                {{ Number(summary.totalRoi) >= 0 ? '+' : '' }}{{ summary.totalRoi }}%
+
+                            <!-- 5B. 已實現投報率 (歷史銷帳) -->
+                            <div @click="scrollToHedgedSummary"
+                                 :class="[
+                                    theme === 'dark' ? 'bg-slate-900/90 border-slate-800 hover:bg-slate-800/80' : 'bg-white border-slate-200 shadow-xs hover:bg-slate-50',
+                                    Number(summary.realizedProfitRate) >= 0 ? 'border-l-4 border-l-rose-500' : 'border-l-4 border-l-emerald-500'
+                                 ]" class="border rounded-xl p-3 flex flex-col justify-between cursor-pointer transition active:scale-98 group" title="點擊查看歷史對沖核算明細">
+                                <div class="text-[11px] font-bold text-slate-400 flex items-center justify-between">
+                                    <span class="flex items-center space-x-1 truncate">
+                                        <i class="fa-solid fa-sack-dollar text-amber-500 text-[10px]"></i>
+                                        <span class="truncate">已實現投報率</span>
+                                    </span>
+                                    <i class="fa-solid fa-arrow-down text-[9px] text-sky-500 opacity-60 group-hover:opacity-100 transition"></i>
+                                </div>
+                                <div class="text-lg font-black font-mono tracking-tight mt-1" :class="Number(summary.realizedProfitRate) >= 0 ? 'text-rose-500' : 'text-emerald-500'">
+                                    {{ Number(summary.realizedProfitRate) >= 0 ? '+' : '' }}{{ summary.realizedProfitRate }}%
+                                </div>
+                                <div class="text-[10px] text-slate-400 mt-0.5 truncate">已實現 / 對沖成本 ({{ summary.hedgedCount }}筆)</div>
                             </div>
                         </div>
                     </div>
@@ -2792,32 +2812,39 @@
                         </div>
                     </div>
                     
-                    <!-- 2x2 專題勾選卡片 -->
+                    <!-- 2x2 專題勾選卡片 (含戰報更新日期時間) -->
                     <div class="grid grid-cols-2 gap-1.5">
                         <div v-for="t in batchTopicOptions" :key="t.key"
                              @click="toggleBatchTopic(t.key)"
                              :class="isBatchTopicSelected(t.key) 
                                  ? (theme === 'dark' ? 'bg-indigo-950/40 border-indigo-500/60 shadow-sm' : 'bg-indigo-50/80 border-indigo-400 shadow-sm')
                                  : (theme === 'dark' ? 'bg-slate-950/40 border-slate-800 hover:bg-slate-800/40' : 'bg-white border-slate-200 hover:bg-slate-50')"
-                             class="p-2 rounded-xl border flex items-center justify-between cursor-pointer transition select-none">
-                            <div class="flex items-center space-x-1.5 min-w-0">
-                                <input type="checkbox" :checked="isBatchTopicSelected(t.key)" @click.stop="toggleBatchTopic(t.key)"
-                                       class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer flex-shrink-0">
-                                <span class="text-xs leading-none shrink-0">{{ t.icon }}</span>
-                                <span class="font-bold text-xs truncate" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-800'">{{ t.name }}</span>
+                             class="p-2 rounded-xl border flex flex-col space-y-1 cursor-pointer transition select-none">
+                            <div class="flex items-center justify-between gap-1">
+                                <div class="flex items-center space-x-1.5 min-w-0">
+                                    <input type="checkbox" :checked="isBatchTopicSelected(t.key)" @click.stop="toggleBatchTopic(t.key)"
+                                           class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer flex-shrink-0">
+                                    <span class="text-xs leading-none shrink-0">{{ t.icon }}</span>
+                                    <span class="font-bold text-xs truncate" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-800'">{{ t.name }}</span>
+                                </div>
+                                <!-- 時效徽章 -->
+                                <div class="shrink-0">
+                                    <span v-if="topicReports[t.key]?.content"
+                                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border"
+                                          :class="isTopicReportFresh(t.key) 
+                                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' 
+                                              : 'bg-amber-500/10 text-amber-400 border-amber-500/30'">
+                                        {{ isTopicReportFresh(t.key) ? '🟢 最新' : '🔴 過期' }}
+                                    </span>
+                                    <span v-else class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-500/10 text-slate-400 border border-slate-500/20">
+                                        ⚪ 無戰報
+                                    </span>
+                                </div>
                             </div>
-                            <!-- 時效徽章 -->
-                            <div class="shrink-0 pl-1">
-                                <span v-if="topicReports[t.key]?.content"
-                                      class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border"
-                                      :class="isTopicReportFresh(t.key) 
-                                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' 
-                                          : 'bg-amber-500/10 text-amber-400 border-amber-500/30'">
-                                    {{ isTopicReportFresh(t.key) ? '🟢 最新' : '🔴 過期' }}
-                                </span>
-                                <span v-else class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-500/10 text-slate-400 border border-slate-500/20">
-                                    ⚪ 尚未生成
-                                </span>
+                            <!-- 更新日期時間列 -->
+                            <div class="pl-5 text-[10px] font-mono text-slate-400 truncate">
+                                <span v-if="topicReports[t.key]?.content && topicReports[t.key]?.time">🕒 {{ formatTopicReportDisplayDate(topicReports[t.key].time) }}</span>
+                                <span v-else>尚未生成戰報</span>
                             </div>
                         </div>
                     </div>
@@ -3060,32 +3087,39 @@
                         </div>
                     </div>
                     
-                    <!-- 4欄橫向專題卡片 -->
+                    <!-- 4欄橫向專題卡片 (含戰報更新日期時間) -->
                     <div class="grid grid-cols-4 gap-2">
                         <div v-for="t in batchTopicOptions" :key="t.key"
                              @click="toggleBatchTopic(t.key)"
                              :class="isBatchTopicSelected(t.key) 
                                  ? (theme === 'dark' ? 'bg-indigo-950/40 border-indigo-500/60 shadow-sm' : 'bg-indigo-50/80 border-indigo-400 shadow-sm')
                                  : (theme === 'dark' ? 'bg-slate-950/40 border-slate-800 hover:bg-slate-800/40' : 'bg-white border-slate-200 hover:bg-slate-50')"
-                             class="p-2 rounded-xl border flex items-center justify-between cursor-pointer transition select-none">
-                            <div class="flex items-center space-x-1.5 min-w-0">
-                                <input type="checkbox" :checked="isBatchTopicSelected(t.key)" @click.stop="toggleBatchTopic(t.key)"
-                                       class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer flex-shrink-0">
-                                <span class="text-xs leading-none shrink-0">{{ t.icon }}</span>
-                                <span class="font-bold text-xs truncate" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-800'">{{ t.name }}</span>
+                             class="p-2 rounded-xl border flex flex-col space-y-1 cursor-pointer transition select-none">
+                            <div class="flex items-center justify-between gap-1">
+                                <div class="flex items-center space-x-1.5 min-w-0">
+                                    <input type="checkbox" :checked="isBatchTopicSelected(t.key)" @click.stop="toggleBatchTopic(t.key)"
+                                           class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer flex-shrink-0">
+                                    <span class="text-xs leading-none shrink-0">{{ t.icon }}</span>
+                                    <span class="font-bold text-xs truncate" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-800'">{{ t.name }}</span>
+                                </div>
+                                <!-- 時效徽章 -->
+                                <div class="shrink-0">
+                                    <span v-if="topicReports[t.key]?.content"
+                                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border"
+                                          :class="isTopicReportFresh(t.key) 
+                                              ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' 
+                                              : 'bg-amber-500/10 text-amber-400 border-amber-500/30'">
+                                        {{ isTopicReportFresh(t.key) ? '🟢 最新' : '🔴 過期' }}
+                                    </span>
+                                    <span v-else class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-500/10 text-slate-400 border border-slate-500/20">
+                                        ⚪ 無戰報
+                                    </span>
+                                </div>
                             </div>
-                            <!-- 時效徽章 -->
-                            <div class="shrink-0 pl-1">
-                                <span v-if="topicReports[t.key]?.content"
-                                      class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border"
-                                      :class="isTopicReportFresh(t.key) 
-                                          ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' 
-                                          : 'bg-amber-500/10 text-amber-400 border-amber-500/30'">
-                                    {{ isTopicReportFresh(t.key) ? '🟢 最新' : '🔴 過期' }}
-                                </span>
-                                <span v-else class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-medium bg-slate-500/10 text-slate-400 border border-slate-500/20">
-                                    ⚪ 尚未生成
-                                </span>
+                            <!-- 更新日期時間列 -->
+                            <div class="pl-5 text-[10px] font-mono text-slate-400 truncate">
+                                <span v-if="topicReports[t.key]?.content && topicReports[t.key]?.time">🕒 {{ formatTopicReportDisplayDate(topicReports[t.key].time) }}</span>
+                                <span v-else>尚未生成戰報</span>
                             </div>
                         </div>
                     </div>
@@ -3999,6 +4033,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261130.02"></script>
+    <script src="app.js?v=2.20261203.01"></script>
 </body>
 </html>
