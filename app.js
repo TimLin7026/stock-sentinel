@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261203.01');
+        const appVersion = ref('v2.20261203.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -6520,36 +6520,13 @@ createApp({
             });
         };
 
-        // ─── 🎯 獨立專題時效判定引擎：以自然日/最新開市日為準，解綁台股盤後大腦快照時間 ───
+        // ─── 🎯 全域專題時效判定：100% 統一使用與個股相同的全域引擎 computeReportFreshness ───
+        // 規則與個股完全一致：戰報產出時間 >= 大腦最後產出時間 (cloudGeneratedAt) 才視為最新，否則為過期
         const isTopicReportFresh = (topicKey) => {
             const tk = topicKey || macroSubTab.value || 'global';
             const rep = topicReports.value[tk];
             if (!rep || !rep.content) return false;
-            const rawTime = rep.time || '';
-            const digits = String(rawTime).replace(/\D/g, '');
-            if (!digits || digits.length < 8) return false;
-
-            const reportDate8 = digits.slice(0, 8); // YYYYMMDD
-            const now = new Date();
-            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-            const twNow = new Date(utc + (3600000 * 8));
-            const pad = (n) => String(n).padStart(2, '0');
-            const today8 = `${twNow.getFullYear()}${pad(twNow.getMonth() + 1)}${pad(twNow.getDate())}`;
-
-            // 1. 若戰報產出日期就是今天，必然新鮮
-            if (reportDate8 === today8) return true;
-
-            // 2. 若為開市日，取得最新市場交易日
-            const mDay = String((marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').replace(/\D/g, '').slice(0, 8);
-            if (mDay && reportDate8 >= mDay) return true;
-
-            // 3. 時間差緩衝：24 小時內產出的戰報一律視為新鮮
-            const repTs = Number(rep.ts) || new Date(rawTime).getTime() || 0;
-            if (repTs > 0 && (twNow.getTime() - repTs) < (24 * 60 * 60 * 1000)) {
-                return true;
-            }
-
-            return false;
+            return computeReportFreshness(rep.time || '', true);
         };
 
         // ─── 格式化專題戰報顯示日期時間 (標準 YYYY/MM/DD HH:mm，對齊個股短評規格) ───
@@ -7532,15 +7509,27 @@ createApp({
 
                 if (data && data.reports) {
                     let mergedCount = 0;
+                    const norm14 = (s) => {
+                        const d = String(s || '').replace(/\D/g, '');
+                        return d.length >= 8 ? d.padEnd(14, '0').slice(0, 14) : '';
+                    };
                     for (const [k, r] of Object.entries(data.reports)) {
                         if (r && r.content) {
+                            const incomingTime = r.updatedAt || data.updatedAt || '';
+                            const localRep = topicReports.value[k];
+                            const localDigits = (localRep && localRep.content) ? norm14(localRep.time) : '';
+                            const incomingDigits = norm14(incomingTime);
+                            // 🛡️ 防倒退保護：若本機已有較新的專題戰報，絕不被較舊的雲端快取倒蓋成過期
+                            if (localDigits && incomingDigits && incomingDigits < localDigits) {
+                                continue;
+                            }
                             topicReports.value[k] = {
                                 content: r.content,
-                                time: r.updatedAt || data.updatedAt || '',
-                                ts: new Date(r.updatedAt || data.updatedAt).getTime() || new Date().getTime()
+                                time: incomingTime,
+                                ts: new Date(incomingTime).getTime() || new Date().getTime()
                             };
                             localStorage.setItem(`sentinel_topic_${k}_content`, r.content);
-                            localStorage.setItem(`sentinel_topic_${k}_time`, r.updatedAt || data.updatedAt || '');
+                            localStorage.setItem(`sentinel_topic_${k}_time`, incomingTime);
                             localStorage.setItem(`sentinel_topic_${k}_ts`, String(topicReports.value[k].ts));
                             mergedCount++;
                         }
