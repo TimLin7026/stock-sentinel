@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-03 16:30:17",
-  "count": 114,
+  "updatedAt": "2026-12-03 21:15:07",
+  "count": 119,
   "items": [
     {
       "code": "00901",
@@ -100,7 +100,7 @@
       "daysLeft": -2,
       "exType": "息",
       "cashDividend": 0.15,
-      "dividendYield": "單次 0.69%"
+      "dividendYield": "單次 0.68%"
     },
     {
       "code": "00984D",
@@ -110,7 +110,7 @@
       "daysLeft": -2,
       "exType": "息",
       "cashDividend": 0.085,
-      "dividendYield": "單次 0.89%"
+      "dividendYield": "單次 0.88%"
     },
     {
       "code": "00986B",
@@ -309,8 +309,8 @@
       "exDate": "2026-12-08",
       "daysLeft": 5,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.06,
+      "dividendYield": "單次 0.49%"
     },
     {
       "code": "4414",
@@ -1093,6 +1093,46 @@
       "dividendYield": ""
     },
     {
+      "code": "00710B",
+      "name": "復華彭博非投等債",
+      "market": "上市",
+      "exDate": "2026-12-17",
+      "daysLeft": 14,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "00711B",
+      "name": "復華彭博新興債",
+      "market": "上市",
+      "exDate": "2026-12-17",
+      "daysLeft": 14,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "00712",
+      "name": "復華富時不動產",
+      "market": "上市",
+      "exDate": "2026-12-17",
+      "daysLeft": 14,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
+      "code": "00929",
+      "name": "復華台灣科技優息",
+      "market": "上市",
+      "exDate": "2026-12-17",
+      "daysLeft": 14,
+      "exType": "息",
+      "cashDividend": 0.0,
+      "dividendYield": ""
+    },
+    {
       "code": "00986D",
       "name": "主動復華金融債息",
       "market": "上櫃",
@@ -1121,6 +1161,16 @@
       "exType": "息",
       "cashDividend": 0.090146,
       "dividendYield": ""
+    },
+    {
+      "code": "3040",
+      "name": "遠見",
+      "market": "上市",
+      "exDate": "2026-12-17",
+      "daysLeft": 14,
+      "exType": "息",
+      "cashDividend": 3.5,
+      "dividendYield": "15.70%"
     },
     {
       "code": "6548",
