@@ -1,43 +1,13 @@
 {
-  "updatedAt": "2026-12-02 13:15:32",
-  "count": 103,
+  "updatedAt": "2026-12-03 06:50:37",
+  "count": 55,
   "items": [
-    {
-      "code": "00958B",
-      "name": "永豐ESG銀行債15+",
-      "market": "上櫃",
-      "exDate": "2026-11-24",
-      "daysLeft": -8,
-      "exType": "除息",
-      "cashDividend": 0.042,
-      "dividendYield": ""
-    },
-    {
-      "code": "00990B",
-      "name": "國泰收益非投等債",
-      "market": "上櫃",
-      "exDate": "2026-11-24",
-      "daysLeft": -8,
-      "exType": "除息",
-      "cashDividend": 0.077,
-      "dividendYield": ""
-    },
-    {
-      "code": "6523",
-      "name": "達爾膚",
-      "market": "上櫃",
-      "exDate": "2026-11-26",
-      "daysLeft": -6,
-      "exType": "除息",
-      "cashDividend": 4.0,
-      "dividendYield": ""
-    },
     {
       "code": "00939",
       "name": "統一台灣高息動能",
       "market": "上市",
       "exDate": "2026-12-01",
-      "daysLeft": -1,
+      "daysLeft": -2,
       "exType": "息",
       "cashDividend": 0.15,
       "dividendYield": ""
@@ -47,29 +17,9 @@
       "name": "主動聯博全球非投",
       "market": "上市",
       "exDate": "2026-12-01",
-      "daysLeft": -1,
+      "daysLeft": -2,
       "exType": "息",
       "cashDividend": 0.085,
-      "dividendYield": ""
-    },
-    {
-      "code": "00986B",
-      "name": "FT金融債10+",
-      "market": "上櫃",
-      "exDate": "2026-12-01",
-      "daysLeft": -1,
-      "exType": "除息",
-      "cashDividend": 0.02,
-      "dividendYield": ""
-    },
-    {
-      "code": "4735",
-      "name": "豪展",
-      "market": "上櫃",
-      "exDate": "2026-12-01",
-      "daysLeft": -1,
-      "exType": "除息",
-      "cashDividend": 0.5,
       "dividendYield": ""
     },
     {
@@ -77,29 +27,9 @@
       "name": "主動中信台灣收益",
       "market": "上市",
       "exDate": "2026-12-02",
-      "daysLeft": 0,
+      "daysLeft": -1,
       "exType": "息",
       "cashDividend": 0.138,
-      "dividendYield": ""
-    },
-    {
-      "code": "00950B",
-      "name": "凱基A級公司債",
-      "market": "上櫃",
-      "exDate": "2026-12-02",
-      "daysLeft": 0,
-      "exType": "除息",
-      "cashDividend": 0.063,
-      "dividendYield": ""
-    },
-    {
-      "code": "00966B",
-      "name": "統一ESG投等債15+",
-      "market": "上櫃",
-      "exDate": "2026-12-02",
-      "daysLeft": 0,
-      "exType": "除息",
-      "cashDividend": 0.068,
       "dividendYield": ""
     },
     {
@@ -107,7 +37,7 @@
       "name": "群益科技高息成長",
       "market": "上市",
       "exDate": "2026-12-03",
-      "daysLeft": 1,
+      "daysLeft": 0,
       "exType": "息",
       "cashDividend": 0.058,
       "dividendYield": ""
@@ -117,7 +47,7 @@
       "name": "群益優選非投等債",
       "market": "上市",
       "exDate": "2026-12-03",
-      "daysLeft": 1,
+      "daysLeft": 0,
       "exType": "息",
       "cashDividend": 0.067,
       "dividendYield": ""
@@ -127,7 +57,7 @@
       "name": "群益ESG投等債0-5",
       "market": "上市",
       "exDate": "2026-12-03",
-      "daysLeft": 1,
+      "daysLeft": 0,
       "exType": "息",
       "cashDividend": 0.053,
       "dividendYield": ""
@@ -137,7 +67,7 @@
       "name": "元大ESG配息N",
       "market": "上市",
       "exDate": "2026-12-03",
-      "daysLeft": 1,
+      "daysLeft": 0,
       "exType": "息",
       "cashDividend": 0.491,
       "dividendYield": ""
@@ -147,97 +77,47 @@
       "name": "勤益控",
       "market": "上市",
       "exDate": "2026-12-03",
-      "daysLeft": 1,
+      "daysLeft": 0,
       "exType": "息",
       "cashDividend": 0.624652,
-      "dividendYield": "3.20%"
-    },
-    {
-      "code": "00959B",
-      "name": "大華投等美債15Y+",
-      "market": "上櫃",
-      "exDate": "2026-12-03",
-      "daysLeft": 1,
-      "exType": "除息",
-      "cashDividend": 0.048,
-      "dividendYield": ""
-    },
-    {
-      "code": "00983B",
-      "name": "大華優利美公債20",
-      "market": "上櫃",
-      "exDate": "2026-12-03",
-      "daysLeft": 1,
-      "exType": "除息",
-      "cashDividend": 0.063,
-      "dividendYield": ""
-    },
-    {
-      "code": "00984B",
-      "name": "大華優利美A債15",
-      "market": "上櫃",
-      "exDate": "2026-12-03",
-      "daysLeft": 1,
-      "exType": "除息",
-      "cashDividend": 0.081,
-      "dividendYield": ""
-    },
-    {
-      "code": "6160",
-      "name": "欣技",
-      "market": "上櫃",
-      "exDate": "2026-12-03",
-      "daysLeft": 1,
-      "exType": "除權",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "dividendYield": "3.19%"
     },
     {
       "code": "2345",
       "name": "智邦",
       "market": "上市",
       "exDate": "2026-12-04",
-      "daysLeft": 2,
+      "daysLeft": 1,
       "exType": "權",
       "cashDividend": 0.0,
-      "dividendYield": "0.91%"
+      "dividendYield": "0.94%"
     },
     {
       "code": "3701",
       "name": "大眾控",
       "market": "上市",
       "exDate": "2026-12-04",
-      "daysLeft": 2,
+      "daysLeft": 1,
       "exType": "息",
       "cashDividend": 0.199892,
-      "dividendYield": "0.32%"
+      "dividendYield": "0.33%"
     },
     {
       "code": "7780",
       "name": "大研生醫*",
       "market": "上市",
       "exDate": "2026-12-04",
-      "daysLeft": 2,
+      "daysLeft": 1,
       "exType": "息",
       "cashDividend": 0.141372,
-      "dividendYield": "10.18%"
-    },
-    {
-      "code": "4749",
-      "name": "新應材",
-      "market": "上櫃",
-      "exDate": "2026-12-04",
-      "daysLeft": 2,
-      "exType": "除息",
-      "cashDividend": 4.5,
-      "dividendYield": ""
+      "dividendYield": "10.11%"
     },
     {
       "code": "2646",
       "name": "星宇航空",
       "market": "上市",
       "exDate": "2026-12-07",
-      "daysLeft": 5,
+      "daysLeft": 4,
       "exType": "權",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -247,7 +127,7 @@
       "name": "主動國泰動能高息",
       "market": "上市",
       "exDate": "2026-12-08",
-      "daysLeft": 6,
+      "daysLeft": 5,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -257,37 +137,37 @@
       "name": "如興",
       "market": "上市",
       "exDate": "2026-12-08",
-      "daysLeft": 6,
+      "daysLeft": 5,
       "exType": "息",
       "cashDividend": 0.00915,
-      "dividendYield": "1.66%"
+      "dividendYield": "1.69%"
     },
     {
       "code": "4912",
       "name": "聯德控股-KY",
       "market": "上市",
       "exDate": "2026-12-08",
-      "daysLeft": 6,
+      "daysLeft": 5,
       "exType": "息",
       "cashDividend": 1.0,
-      "dividendYield": "1.13%"
+      "dividendYield": "1.15%"
     },
     {
       "code": "6277",
       "name": "宏正",
       "market": "上市",
       "exDate": "2026-12-08",
-      "daysLeft": 6,
+      "daysLeft": 5,
       "exType": "息",
       "cashDividend": 2.3,
-      "dividendYield": "5.12%"
+      "dividendYield": "5.13%"
     },
     {
       "code": "00940",
       "name": "元大台灣價值高息",
       "market": "上市",
       "exDate": "2026-12-10",
-      "daysLeft": 8,
+      "daysLeft": 7,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -297,59 +177,29 @@
       "name": "台積電",
       "market": "上市",
       "exDate": "2026-12-10",
-      "daysLeft": 8,
+      "daysLeft": 7,
       "exType": "息",
       "cashDividend": 7.000001,
-      "dividendYield": "0.96%"
+      "dividendYield": "0.95%"
     },
     {
       "code": "6438",
       "name": "迅得",
       "market": "上市",
       "exDate": "2026-12-10",
-      "daysLeft": 8,
+      "daysLeft": 7,
       "exType": "息",
       "cashDividend": 3.0,
-      "dividendYield": "3.38%"
+      "dividendYield": "3.55%"
     },
     {
       "code": "6657",
       "name": "華安",
       "market": "上市",
       "exDate": "2026-12-10",
-      "daysLeft": 8,
+      "daysLeft": 7,
       "exType": "權",
       "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "6596",
-      "name": "寬宏藝術",
-      "market": "上櫃",
-      "exDate": "2026-12-10",
-      "daysLeft": 8,
-      "exType": "除權",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "7715",
-      "name": "裕山",
-      "market": "上櫃",
-      "exDate": "2026-12-10",
-      "daysLeft": 8,
-      "exType": "除權",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "8942",
-      "name": "森鉅",
-      "market": "上櫃",
-      "exDate": "2026-12-10",
-      "daysLeft": 8,
-      "exType": "除息",
-      "cashDividend": 1.0,
       "dividendYield": ""
     },
     {
@@ -357,37 +207,27 @@
       "name": "百達-KY",
       "market": "上市",
       "exDate": "2026-12-11",
-      "daysLeft": 9,
+      "daysLeft": 8,
       "exType": "權息",
       "cashDividend": 0.386678,
-      "dividendYield": "0.74%"
+      "dividendYield": "0.76%"
     },
     {
       "code": "6994",
       "name": "富威電力",
       "market": "上市",
       "exDate": "2026-12-11",
-      "daysLeft": 9,
+      "daysLeft": 8,
       "exType": "息",
       "cashDividend": 0.6067,
-      "dividendYield": "3.63%"
-    },
-    {
-      "code": "6725",
-      "name": "矽科宏晟",
-      "market": "上櫃",
-      "exDate": "2026-12-11",
-      "daysLeft": 9,
-      "exType": "除權",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "dividendYield": "3.69%"
     },
     {
       "code": "00401A",
       "name": "主動摩根台灣鑫收",
       "market": "上市",
       "exDate": "2026-12-14",
-      "daysLeft": 12,
+      "daysLeft": 11,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -397,7 +237,7 @@
       "name": "台新永續高息中小",
       "market": "上市",
       "exDate": "2026-12-15",
-      "daysLeft": 13,
+      "daysLeft": 12,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -407,59 +247,9 @@
       "name": "台新AI優息動能",
       "market": "上市",
       "exDate": "2026-12-15",
-      "daysLeft": 13,
+      "daysLeft": 12,
       "exType": "息",
       "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00942B",
-      "name": "台新美A公司債20+",
-      "market": "上櫃",
-      "exDate": "2026-12-15",
-      "daysLeft": 13,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00970B",
-      "name": "台新BBB投等債20+",
-      "market": "上櫃",
-      "exDate": "2026-12-15",
-      "daysLeft": 13,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00980B",
-      "name": "台新特選IG債10+",
-      "market": "上櫃",
-      "exDate": "2026-12-15",
-      "daysLeft": 13,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00989B",
-      "name": "台新美國非投等債",
-      "market": "上櫃",
-      "exDate": "2026-12-15",
-      "daysLeft": 13,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "8299",
-      "name": "群聯",
-      "market": "上櫃",
-      "exDate": "2026-12-15",
-      "daysLeft": 13,
-      "exType": "除息",
-      "cashDividend": 60.47193016,
       "dividendYield": ""
     },
     {
@@ -467,7 +257,7 @@
       "name": "主動聯博動能50",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -477,7 +267,7 @@
       "name": "富邦臺灣優質高息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -487,7 +277,7 @@
       "name": "國泰台灣科技龍頭",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -497,7 +287,7 @@
       "name": "中信綠能及電動車",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -507,7 +297,7 @@
       "name": "富邦特選高股息30",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -517,7 +307,7 @@
       "name": "凱基優選高股息30",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -527,7 +317,7 @@
       "name": "群益台灣精選高息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -537,7 +327,7 @@
       "name": "兆豐龍頭等權重",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -547,7 +337,7 @@
       "name": "凱基全球菁英55",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -557,7 +347,7 @@
       "name": "中信成長高股息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -567,7 +357,7 @@
       "name": "兆豐電子高息等權",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -577,7 +367,7 @@
       "name": "野村趨勢動能高息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -587,7 +377,7 @@
       "name": "凱基美國非投等債",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -597,7 +387,7 @@
       "name": "凱基台灣AI50",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -607,7 +397,7 @@
       "name": "FT臺灣永續高息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -617,7 +407,7 @@
       "name": "中信全球高股息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -627,7 +417,7 @@
       "name": "中信亞太高股息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -637,7 +427,7 @@
       "name": "野村美國研發龍頭",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -647,7 +437,7 @@
       "name": "野村日本動能高息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -657,7 +447,7 @@
       "name": "富邦旗艦50",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -667,7 +457,7 @@
       "name": "玉山市值動能50",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -677,7 +467,7 @@
       "name": "富邦淨零ESG50",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -687,7 +477,7 @@
       "name": "主動統一台股增長",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -697,7 +487,7 @@
       "name": "平衡凱基雙核收息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -707,7 +497,7 @@
       "name": "主動富邦動態入息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -717,7 +507,7 @@
       "name": "主動富邦複合收益",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -727,7 +517,7 @@
       "name": "貝萊德A級公司債",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
@@ -737,300 +527,30 @@
       "name": "主動野村臺灣高息",
       "market": "上市",
       "exDate": "2026-12-16",
-      "daysLeft": 14,
+      "daysLeft": 13,
       "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
     },
     {
-      "code": "00687B",
-      "name": "國泰20年美債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
+      "code": "01010T",
+      "name": "京城樂富R1",
+      "market": "上市",
+      "exDate": "2026-12-17",
       "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
+      "exType": "息",
+      "cashDividend": 0.090146,
       "dividendYield": ""
     },
     {
-      "code": "00740B",
-      "name": "富邦全球投等債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
+      "code": "8070",
+      "name": "長華*",
+      "market": "上市",
+      "exDate": "2026-12-17",
       "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00741B",
-      "name": "富邦全球非投等債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00764B",
-      "name": "群益25年美債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00772B",
-      "name": "中信高評級公司債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00773B",
-      "name": "中信優先金融債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00777B",
-      "name": "凱基AAA至A公司債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00778B",
-      "name": "凱基金融債20+",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00779B",
-      "name": "凱基美債25+",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00781B",
-      "name": "國泰A級科技債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00792B",
-      "name": "群益A級公司債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00840B",
-      "name": "凱基IG精選15+",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00853B",
-      "name": "統一美債10年Aa-A",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00859B",
-      "name": "群益0-1年美債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00862B",
-      "name": "中信投資級公司債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00863B",
-      "name": "中信全球電信債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00890B",
-      "name": "凱基ESG BBB債15+",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00933B",
-      "name": "國泰10Y+金融債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00937B",
-      "name": "群益ESG投等債20+",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00948B",
-      "name": "中信優息投資級債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00955",
-      "name": "中信日本商社",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00957B",
-      "name": "兆豐US優選投等債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00980D",
-      "name": "主動聯博投等入息",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00980T",
-      "name": "平衡凱基美國TOP",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00981D",
-      "name": "主動中信非投等債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00982B",
-      "name": "FT投資級債20+",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00985D",
-      "name": "主動貝萊德優投等",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00988B",
-      "name": "玉山嚴選非投債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00992B",
-      "name": "街口優息非投債",
-      "market": "上櫃",
-      "exDate": "2026-12-16",
-      "daysLeft": 14,
-      "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "exType": "息",
+      "cashDividend": 0.8,
+      "dividendYield": "5.88%"
     }
   ]
 }
