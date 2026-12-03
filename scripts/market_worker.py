@@ -1493,6 +1493,16 @@ def main():
 
     # 1. 🔍 智慧缺漏探測 (比對資料庫最後日期與當前開市日 / 支援 scan_days 深度掃描)
     missing_dates = get_missing_market_dates(conn, manual_date, scan_days)
+
+    # 🛡️ 休市日早退防護：若今天為休市日 (週末/國定假日/颱風假)、無缺漏開市日需回補、且非手動指定回補
+    # 立即安全結束，不覆寫 market_health.json 的 run_time，杜絕週六/週日誤觸戰報過期並省下無意義快照提交！
+    today_tw_str = get_taipei_now().strftime("%Y%m%d")
+    is_today_holiday, holiday_reason = is_market_holiday(today_tw_str)
+    if is_today_holiday and not missing_dates and not manual_date and not scan_days:
+        print(f"🏖️ [休市日智慧哨兵] 今日 ({today_tw_str}) 為{holiday_reason}，且歷史資料庫無缺漏開市日需要回補。")
+        print("🛡️ 保留最後開市日之行情快照與 market_health.json run_time，安全早退不覆寫（避免休市日戰報被誤判過期）。")
+        conn.close()
+        return
     
     health_report = {
         "run_time": get_taipei_now().strftime("%Y-%m-%d %H:%M:%S"),

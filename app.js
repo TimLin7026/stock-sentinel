@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261203.02');
+        const appVersion = ref('v2.20261203.03');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -1506,15 +1506,28 @@ createApp({
             const digits = String(rawReportTime).replace(/\D/g, '');
             if (!digits || digits.length < 8) return false;
             const reportDigits14 = digits.padEnd(14, '0').slice(0, 14);
+            const reportDate8 = reportDigits14.slice(0, 8);
 
-            // 取得大腦最後產出時間基準 (如 2026-10-30 09:35:04 -> 20261030093504)
+            // 取得最後有效開市日 (8碼 YYYYMMDD)
+            const mDay = String(marketTradingDay8 || (marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').replace(/\D/g, '').slice(0, 8);
+
+            // 取得大腦最後產出時間基準 (如 2026-12-03 14:48:18 -> 20261203144818)
             const brainStr = String((marketSyncMeta.value && marketSyncMeta.value.cloudGeneratedAt) || '').trim();
             let brainDigits14 = brainStr.replace(/\D/g, '').padEnd(14, '0').slice(0, 14);
 
-            // 若尚未取得大腦產出時間，以市場開市日 21:10:00 作為基準
+            // 若尚未取得大腦產出時間，以市場開市日 20:45:00 作為基準
             if (!brainDigits14 || brainDigits14.length < 14) {
-                const mDay = String(marketTradingDay8 || (marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').replace(/\D/g, '').slice(0, 8);
                 brainDigits14 = (mDay || '20261029') + '204500';
+            }
+
+            // 🛡️ 休市日 / 事後補跑雙保險防護：
+            // 若大腦 run_time 的日期大於實際最新開市日 (例如週末或休市日手動重跑，行情仍屬上一個開市日 mDay)
+            // 1. 凡在最後開市日之後產出 (reportDate8 > mDay，如週末產出) 的戰報一律視為最新
+            // 2. 最後開市日當日產出者，基準上限錨定於最後開市日最終排程門檻 (mDay + '211500')，杜絕休市日誤判過期
+            const brainDate8 = brainDigits14.slice(0, 8);
+            if (mDay && brainDate8 > mDay) {
+                if (reportDate8 > mDay) return true;
+                brainDigits14 = mDay + '211500';
             }
 
             // 戰報時戳 < 大腦最後產出時戳 -> 戰報較舊 = 過期 (false)
