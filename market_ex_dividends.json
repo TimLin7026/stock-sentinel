@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-03 14:59:00",
+  "updatedAt": "2026-12-03 16:30:17",
   "count": 114,
   "items": [
     {
@@ -30,7 +30,7 @@
       "daysLeft": -9,
       "exType": "除息",
       "cashDividend": 0.042,
-      "dividendYield": "單次 0.46%"
+      "dividendYield": "單次 0.47%"
     },
     {
       "code": "00990B",
@@ -70,7 +70,7 @@
       "daysLeft": -7,
       "exType": "除息",
       "cashDividend": 4.0,
-      "dividendYield": "單次 4.87%"
+      "dividendYield": "單次 4.83%"
     },
     {
       "code": "3706",
@@ -110,7 +110,7 @@
       "daysLeft": -2,
       "exType": "息",
       "cashDividend": 0.085,
-      "dividendYield": "單次 0.88%"
+      "dividendYield": "單次 0.89%"
     },
     {
       "code": "00986B",
@@ -130,7 +130,7 @@
       "daysLeft": -2,
       "exType": "除息",
       "cashDividend": 0.5,
-      "dividendYield": "單次 1.50%"
+      "dividendYield": "單次 1.58%"
     },
     {
       "code": "00406A",
@@ -140,7 +140,7 @@
       "daysLeft": -1,
       "exType": "息",
       "cashDividend": 0.138,
-      "dividendYield": "單次 2.08%"
+      "dividendYield": "單次 1.91%"
     },
     {
       "code": "00950B",
@@ -150,7 +150,7 @@
       "daysLeft": -1,
       "exType": "除息",
       "cashDividend": 0.063,
-      "dividendYield": "單次 0.45%"
+      "dividendYield": "單次 0.46%"
     },
     {
       "code": "00966B",
@@ -160,7 +160,7 @@
       "daysLeft": -1,
       "exType": "除息",
       "cashDividend": 0.068,
-      "dividendYield": "單次 0.50%"
+      "dividendYield": "單次 0.51%"
     },
     {
       "code": "00946",
@@ -200,7 +200,7 @@
       "daysLeft": 0,
       "exType": "除息",
       "cashDividend": 0.063,
-      "dividendYield": "單次 0.40%"
+      "dividendYield": "單次 0.41%"
     },
     {
       "code": "00984B",
@@ -210,7 +210,7 @@
       "daysLeft": 0,
       "exType": "除息",
       "cashDividend": 0.081,
-      "dividendYield": "單次 0.50%"
+      "dividendYield": "單次 0.51%"
     },
     {
       "code": "00985B",
@@ -280,7 +280,7 @@
       "daysLeft": 1,
       "exType": "除息",
       "cashDividend": 4.5,
-      "dividendYield": "單次 0.77%"
+      "dividendYield": "單次 0.64%"
     },
     {
       "code": "7780",
@@ -410,7 +410,7 @@
       "daysLeft": 7,
       "exType": "除息",
       "cashDividend": 1.0,
-      "dividendYield": "單次 2.75%"
+      "dividendYield": "單次 2.64%"
     },
     {
       "code": "2236",
@@ -520,7 +520,7 @@
       "daysLeft": 12,
       "exType": "除息",
       "cashDividend": 60.47193016,
-      "dividendYield": "單次 3.83%"
+      "dividendYield": "單次 3.30%"
     },
     {
       "code": "00404A",
@@ -1130,7 +1130,7 @@
       "daysLeft": 14,
       "exType": "除息",
       "cashDividend": 0.45,
-      "dividendYield": "單次 0.77%"
+      "dividendYield": "單次 0.70%"
     },
     {
       "code": "8070",
