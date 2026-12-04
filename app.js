@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261203.03');
+        const appVersion = ref('v2.20261204.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -743,15 +743,26 @@ createApp({
             }
         };
 
-        // ─── 專題戰報 db_meta 純讀寫函式 ───
+        // ─── 專題戰報 db_meta 純讀寫函式 (統一四大專題 Key: global / tw / etf / macro) ───
+        const TOPIC_REPORT_KEYS = ['global', 'tw', 'etf', 'macro'];
+        const normTopicTime14 = (rawTime) => {
+            const d = String(rawTime || '').replace(/\D/g, '');
+            return d.length >= 8 ? d.padEnd(14, '0').slice(0, 14) : '';
+        };
+
         const readTopicReportsFromDbPure = (db) => {
-            const res = { global: { content: '', time: '', ts: '' }, tw: { content: '', time: '', ts: '' }, industry: { content: '', time: '', ts: '' }, etf: { content: '', time: '', ts: '' } };
+            const res = {
+                global: { content: '', time: '', ts: '' },
+                tw: { content: '', time: '', ts: '' },
+                etf: { content: '', time: '', ts: '' },
+                macro: { content: '', time: '', ts: '' }
+            };
             if (!db) return res;
             try {
                 const stmt = db.exec("SELECT key, value FROM db_meta WHERE key LIKE 'topic_report_%'");
                 if (stmt.length > 0 && stmt[0].values) {
                     stmt[0].values.forEach(([k, v]) => {
-                        ['global', 'tw', 'industry', 'etf'].forEach(t => {
+                        TOPIC_REPORT_KEYS.forEach(t => {
                             if (k === `topic_report_${t}_content`) res[t].content = v || '';
                             if (k === `topic_report_${t}_time`) res[t].time = v || '';
                             if (k === `topic_report_${t}_ts`) res[t].ts = v || '';
@@ -765,7 +776,7 @@ createApp({
         };
 
         const writeTopicReportToDbPure = (db, topicKey, reportContent, timeStr, ts = null) => {
-            if (!db || !['global', 'tw', 'industry', 'etf'].includes(topicKey)) return;
+            if (!db || !TOPIC_REPORT_KEYS.includes(topicKey)) return;
             try {
                 const tStr = ts ? String(ts) : String(Date.now());
                 db.run("CREATE TABLE IF NOT EXISTS db_meta (key TEXT PRIMARY KEY, value TEXT)");
@@ -4454,15 +4465,23 @@ createApp({
                     }
                 } catch (eTab) {}
 
-                // 0.0 從 SQLite db_meta 讀取專題戰報 (跨設備漫遊)
+                // 0.0 從 SQLite db_meta 讀取專題戰報 (跨設備漫遊 + 14碼時間戳防倒退，絕不用舊 DB 覆蓋較新戰報)
                 try {
                     const dbTopics = readTopicReportsFromDbPure(dbInstance);
-                    ['global', 'tw', 'industry', 'etf'].forEach(t => {
-                        if (dbTopics[t] && dbTopics[t].content) {
-                            topicReports.value[t] = { ...dbTopics[t] };
-                            localStorage.setItem(`sentinel_topic_${t}_content`, dbTopics[t].content);
-                            localStorage.setItem(`sentinel_topic_${t}_time`, dbTopics[t].time || '');
-                            localStorage.setItem(`sentinel_topic_${t}_ts`, dbTopics[t].ts || '');
+                    TOPIC_REPORT_KEYS.forEach(t => {
+                        const dbRep = dbTopics[t];
+                        const memRep = topicReports.value[t];
+                        const dbDigits = (dbRep && dbRep.content) ? normTopicTime14(dbRep.time) : '';
+                        const memDigits = (memRep && memRep.content) ? normTopicTime14(memRep.time) : '';
+
+                        if (dbRep && dbRep.content && (!memRep?.content || (dbDigits && (!memDigits || dbDigits >= memDigits)))) {
+                            topicReports.value[t] = { ...dbRep };
+                            localStorage.setItem(`sentinel_topic_${t}_content`, dbRep.content);
+                            localStorage.setItem(`sentinel_topic_${t}_time`, dbRep.time || '');
+                            localStorage.setItem(`sentinel_topic_${t}_ts`, dbRep.ts || '');
+                        } else if (memRep && memRep.content && memDigits && (!dbDigits || memDigits > dbDigits)) {
+                            // 反向補寫：記憶體/雲端剛拉回的專題比 SQLite 新，立即寫回 SQLite 根除陳舊紀錄
+                            writeTopicReportToDbPure(dbInstance, t, memRep.content, memRep.time || '', memRep.ts || Date.now());
                         }
                     });
                 } catch (eTopicDb) {}
@@ -7490,10 +7509,10 @@ createApp({
 
             try {
                 let data = null;
-                // 1. 若有 Google 登入 token，優先直讀 Drive API
+                // 1. 若有 Google 登入 token，優先直讀 Drive API (按 modifiedTime 降冪取最新檔案)
                 if (googleAccessToken.value) {
                     try {
-                        const searchUrl = `https://www.googleapis.com/drive/v3/files?q=name='sentinel_topic_reports.json' and trashed=false&fields=files(id,name,modifiedTime)`;
+                        const searchUrl = `https://www.googleapis.com/drive/v3/files?q=name='sentinel_topic_reports.json' and trashed=false&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`;
                         const sRes = await fetch(searchUrl, { headers: { Authorization: `Bearer ${googleAccessToken.value}` } });
                         if (sRes.ok) {
                             const sData = await sRes.json();
@@ -7522,28 +7541,29 @@ createApp({
 
                 if (data && data.reports) {
                     let mergedCount = 0;
-                    const norm14 = (s) => {
-                        const d = String(s || '').replace(/\D/g, '');
-                        return d.length >= 8 ? d.padEnd(14, '0').slice(0, 14) : '';
-                    };
                     for (const [k, r] of Object.entries(data.reports)) {
                         if (r && r.content) {
                             const incomingTime = r.updatedAt || data.updatedAt || '';
                             const localRep = topicReports.value[k];
-                            const localDigits = (localRep && localRep.content) ? norm14(localRep.time) : '';
-                            const incomingDigits = norm14(incomingTime);
+                            const localDigits = (localRep && localRep.content) ? normTopicTime14(localRep.time) : '';
+                            const incomingDigits = normTopicTime14(incomingTime);
                             // 🛡️ 防倒退保護：若本機已有較新的專題戰報，絕不被較舊的雲端快取倒蓋成過期
                             if (localDigits && incomingDigits && incomingDigits < localDigits) {
                                 continue;
                             }
+                            const resolvedTs = new Date(incomingTime.replace(/-/g, '/')).getTime() || Date.now();
                             topicReports.value[k] = {
                                 content: r.content,
                                 time: incomingTime,
-                                ts: new Date(incomingTime).getTime() || new Date().getTime()
+                                ts: resolvedTs
                             };
                             localStorage.setItem(`sentinel_topic_${k}_content`, r.content);
                             localStorage.setItem(`sentinel_topic_${k}_time`, incomingTime);
-                            localStorage.setItem(`sentinel_topic_${k}_ts`, String(topicReports.value[k].ts));
+                            localStorage.setItem(`sentinel_topic_${k}_ts`, String(resolvedTs));
+                            // 💾 同步落盤寫入 SQLite db_meta，杜絕重載資料庫時遭舊資料反殺倒蓋
+                            if (dbInstance && TOPIC_REPORT_KEYS.includes(k)) {
+                                writeTopicReportToDbPure(dbInstance, k, r.content, incomingTime, resolvedTs);
+                            }
                             mergedCount++;
                         }
                     }
@@ -7551,9 +7571,11 @@ createApp({
                     cloudTopicsLastSync.value = syncTimeStr;
                     localStorage.setItem('sentinel_cloud_topics_last_sync', syncTimeStr);
                     if (!silent) showToast(`🟢 已同步最新雲端全域戰報 (${mergedCount} 項，更新於 ${syncTimeStr})！`, 3000);
+                    return mergedCount;
                 } else if (!silent) {
                     showToast("ℹ️ 雲端尚未產出全域戰報，可點擊「一鍵派工」生成！", 2500);
                 }
+                return 0;
             } catch (err) {
                 console.error("fetchCloudTopicReports 例外:", err);
                 if (!silent) showToast("⚠️ 同步雲端戰報失敗，請確認網路連線", 2500);
@@ -11268,6 +11290,132 @@ createApp({
             }
         };
 
+        // 💎 全通路共用：合流 Google Drive 上由 GAS 背景產出之個股批次戰報 (gem_strategy_batch.json) 與全域專題戰報 (sentinel_topic_reports.json)
+        const mergeCloudGasBatchIntoDb = async (targetDb) => {
+            let batchMergedCount = 0;
+            let topicsMergedCount = 0;
+            if (!targetDb || !googleAccessToken.value) return { batchMergedCount, topicsMergedCount };
+
+            try {
+                // 1. 檢查並合流個股批次戰報 (gem_strategy_batch.json，按 modifiedTime 降冪取最新)
+                const batchSearchUrl = `https://www.googleapis.com/drive/v3/files?q=name='gem_strategy_batch.json' and trashed=false&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`;
+                const batchSearchRes = await fetch(batchSearchUrl, {
+                    headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                });
+                if (batchSearchRes.ok) {
+                    const batchData = await batchSearchRes.json();
+                    if (batchData.files && batchData.files.length > 0) {
+                        for (const bFile of batchData.files) {
+                            try {
+                                const bContentRes = await fetch(`https://www.googleapis.com/drive/v3/files/${bFile.id}?alt=media`, {
+                                    headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                                });
+                                if (bContentRes.ok) {
+                                    const bReports = await bContentRes.json();
+                                    if (Array.isArray(bReports) && bReports.length > 0) {
+                                        bReports.forEach(rep => {
+                                            const rCode = String(rep.code).padStart(4, '0');
+                                            const rTime = rep.recordTime || (getNowDateTimeStr() + ':00');
+
+                                            // 🛡️ 雙重保險自癒：如果 rep.raw 存在，透過 parseReportText 重新提取精確點位與總結
+                                            let finalRaw = rep.raw || '';
+                                            let finalSummary = rep.summary || '';
+                                            let finalBuyLow = rep.buyLow || 0;
+                                            let finalBuyHigh = rep.buyHigh || 0;
+                                            let finalDefense = rep.defense || 0;
+                                            let finalTargetLow = rep.targetLow || 0;
+                                            let finalTargetHigh = rep.targetHigh || 0;
+
+                                            if (finalRaw) {
+                                                const selfHealed = parseReportText(finalRaw);
+                                                if (selfHealed) {
+                                                    if (selfHealed.summary) finalSummary = selfHealed.summary;
+                                                    if (selfHealed.buyLow !== null && selfHealed.buyLow !== undefined) finalBuyLow = selfHealed.buyLow;
+                                                    if (selfHealed.buyHigh !== null && selfHealed.buyHigh !== undefined) finalBuyHigh = selfHealed.buyHigh;
+                                                    if (selfHealed.defense !== null && selfHealed.defense !== undefined) finalDefense = selfHealed.defense;
+                                                    if (selfHealed.targetLow !== null && selfHealed.targetLow !== undefined) finalTargetLow = selfHealed.targetLow;
+                                                    if (selfHealed.targetHigh !== null && selfHealed.targetHigh !== undefined) finalTargetHigh = selfHealed.targetHigh;
+                                                }
+                                            }
+
+                                            const rBroker = rep.broker || '關注';
+                                            // 🛡️ 關鍵防護：先安全清除該股票在該券商帳戶的舊戰報，再寫入新戰報，落實 (股票代號, 證券商) 獨立坑位
+                                            try {
+                                                targetDb.run("DELETE FROM gem_strategy WHERE 股票代號 = ? AND 證券商 = ?", [rCode, rBroker]);
+                                            } catch (eClean) {
+                                                try { targetDb.run("DELETE FROM gem_strategy WHERE 股票代號 = ?", [rCode]); } catch (eFallbackClean) {}
+                                            }
+
+                                            targetDb.run(
+                                                "INSERT OR REPLACE INTO gem_strategy (股票代號, 證券商, 記錄時間, 策略內容, 佈局下限, 佈局上限, 防守點, 目標下限, 目標上限, 戰情總結) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                                [rCode, rBroker, rTime, finalRaw, finalBuyLow, finalBuyHigh, finalDefense, finalTargetLow, finalTargetHigh, finalSummary]
+                                            );
+                                            batchMergedCount++;
+                                        });
+                                    }
+                                }
+                                // 每個已收割暫存檔安全刪除
+                                await fetch(`https://www.googleapis.com/drive/v3/files/${bFile.id}`, {
+                                    method: 'DELETE',
+                                    headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                                }).catch(() => {});
+                            } catch (eF) {
+                                console.warn("處理單一戰報暫存檔例外:", eF);
+                            }
+                        }
+                        if (batchMergedCount > 0) {
+                            recordGeminiUsage('gemini-3.5-flash-lite', batchMergedCount);
+                            console.log(`💎 [雲端戰報合流] 已成功合流 ${batchMergedCount} 筆由 GAS 背景產出之最新戰報並累加用量！`);
+                        }
+                    }
+                }
+
+                // 2. 檢查並合流全域市場專題戰報 (sentinel_topic_reports.json)，並確保寫回 targetDb 之 db_meta
+                try {
+                    if (typeof fetchCloudTopicReports === 'function') {
+                        const prevDb = dbInstance;
+                        dbInstance = targetDb;
+                        try {
+                            topicsMergedCount = (await fetchCloudTopicReports(true)) || 0;
+                        } finally {
+                            dbInstance = prevDb;
+                        }
+                        TOPIC_REPORT_KEYS.forEach(t => {
+                            const rep = topicReports.value[t];
+                            if (rep && rep.content) {
+                                writeTopicReportToDbPure(targetDb, t, rep.content, rep.time || '', rep.ts || Date.now());
+                            }
+                        });
+                        console.log(`🌐 [雲端專題合流] 已同步全域專題最新推導戰報 (${topicsMergedCount} 項) 並寫入 SQLite！`);
+                    }
+                } catch (eTopicsSync) {
+                    console.warn("全域專題合流例外:", eTopicsSync);
+                }
+
+                // 3. 徹底閉環清理：合流完成後刪除狀態檔 gem_batch_status.json 與佇列檔 gem_batch_queue.json，並重置本機狀態為閒置
+                try {
+                    const statusSearchUrl = `https://www.googleapis.com/drive/v3/files?q=(name='gem_batch_status.json' or name='gem_batch_queue.json') and trashed=false&fields=files(id,name)`;
+                    const sSearchRes = await fetch(statusSearchUrl, { headers: { Authorization: `Bearer ${googleAccessToken.value}` } });
+                    if (sSearchRes.ok) {
+                        const sData = await sSearchRes.json();
+                        if (sData.files && sData.files.length > 0) {
+                            for (const sf of sData.files) {
+                                await fetch(`https://www.googleapis.com/drive/v3/files/${sf.id}`, {
+                                    method: 'DELETE',
+                                    headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                                }).catch(() => {});
+                            }
+                        }
+                    }
+                } catch (eStatusDel) {}
+                cloudBatchStatus.value = null;
+            } catch (eBatch) {
+                console.warn("合流 GAS 背景戰報警告:", eBatch);
+            }
+
+            return { batchMergedCount, topicsMergedCount };
+        };
+
         // 🤝 1. 核心升級：全量二進位資料庫鏡像同步引擎 (以雲端完整 DB 為基底，全量保留現價、指標、字典與特別關注)
         const executeTwoWaySync = async (isManual = true) => {
             if (!googleAccessToken.value) {
@@ -11280,7 +11428,7 @@ createApp({
             syncStatus.value.message = '正在連線 Google 雲端中樞...';
 
             try {
-                const searchUrl = `https://www.googleapis.com/drive/v3/files?q=name='sentinel_vault.db' and trashed=false&fields=files(id,name,modifiedTime,size,description)`;
+                const searchUrl = `https://www.googleapis.com/drive/v3/files?q=name='sentinel_vault.db' and trashed=false&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size,description)`;
                 const searchRes = await fetch(searchUrl, {
                     headers: { Authorization: `Bearer ${googleAccessToken.value}` }
                 });
@@ -11328,11 +11476,16 @@ createApp({
                 }
 
                 if (!dbInstance) {
-                    // 本地無 DB，直接 100% 鏡像採用雲端完整庫
+                    // 本地無 DB，先採用雲端完整庫，再立即合流 Google Drive 上剛完成的 GAS 批次戰報與全域專題！
                     dbInstance = cloudDb;
+                    const { batchMergedCount, topicsMergedCount } = await mergeCloudGasBatchIntoDb(dbInstance);
+                    migrateMobileDatabase(dbInstance);
                     await saveDbToIndexedDb();
                     const stampedBuf = dbInstance.export();
                     await loadDatabaseFromArrayBuffer(stampedBuf.buffer, '雲端資料庫');
+                    if (batchMergedCount > 0 || topicsMergedCount > 0) {
+                        await uploadBufferToGoogleDrive(stampedBuf);
+                    }
                     updateLocalDbStats();
                     await fetchCloudDbStats();
                     markAsSynced();
@@ -11340,11 +11493,15 @@ createApp({
                     const brainDate = marketSyncMeta.value.marketDate ? `${marketSyncMeta.value.marketDate} 盤後` : '未同步';
                     const brainTotal = marketSyncMeta.value.totalStocks ? `${marketSyncMeta.value.totalStocks} 檔` : '---';
                     const brainGenTime = marketSyncMeta.value.cloudGeneratedAt || '---';
+                    const mergeParts = [];
+                    if (batchMergedCount > 0) mergeParts.push(`個股 ${batchMergedCount} 檔`);
+                    if (topicsMergedCount > 0) mergeParts.push(`全域 ${topicsMergedCount} 項`);
+                    const mergeTag = mergeParts.length > 0 ? ` (含合流 ${mergeParts.join(' + ')})` : '';
 
                     if (isManual) {
-                        alert(`✅ 雲端資料庫已成功鏡像同步至手機！\n\n👤 個人雲端帳本：\n• 交易紀錄：${localDbStats.value.tradeLogCount} 筆\n• 自選名冊：${localDbStats.value.myStockCount} 檔\n• 策略庫：${localDbStats.value.gemStrategyCount} 筆\n兩端資料庫已 100% 鏡像對齊。\n\n🧠 雲端行情大腦：\n• 行情日期：${brainDate} (${brainTotal})\n• 大腦產出：${brainGenTime}`);
+                        alert(`✅ 雲端資料庫已成功鏡像同步至手機！\n\n👤 個人雲端帳本：\n• 交易紀錄：${localDbStats.value.tradeLogCount} 筆\n• 自選名冊：${localDbStats.value.myStockCount} 檔\n• 策略庫：${localDbStats.value.gemStrategyCount} 筆${mergeTag}\n兩端資料庫已 100% 鏡像對齊。\n\n🧠 雲端行情大腦：\n• 行情日期：${brainDate} (${brainTotal})\n• 大腦產出：${brainGenTime}`);
                     } else {
-                        showToast(`☁️ 雲端帳本已鏡像對齊至本機 (${localDbStats.value.tradeLogCount} 筆交易)`, 3000);
+                        showToast(`☁️ 雲端帳本已鏡像對齊至本機 (${localDbStats.value.tradeLogCount} 筆交易)${mergeTag}`, 3000);
                     }
                     return;
                 }
@@ -11429,28 +11586,25 @@ createApp({
                     console.warn("雙向合流 Gemini 設定警告:", eGemSync);
                 }
 
-                // 0.25 合流全域大勢四大專題戰報 (db_meta.topic_report_* - 雙向比對時間戳最新者勝出)
+                // 0.25 合流全域大勢四大專題戰報 (db_meta.topic_report_* - 本機DB / 雲端DB / 記憶體 三方比對 14碼時間戳最新勝出)
                 try {
                     const lTopics = readTopicReportsFromDbPure(dbInstance);
                     const cTopics = readTopicReportsFromDbPure(cloudDb);
-                    ['global', 'tw', 'industry', 'etf'].forEach(t => {
-                        const lTs = Number(lTopics[t]?.ts || 0);
-                        const cTs = Number(cTopics[t]?.ts || 0);
-                        let winTopic = null;
-                        if (lTs > cTs && lTopics[t]?.content) {
-                            winTopic = lTopics[t];
-                        } else if (cTs > lTs && cTopics[t]?.content) {
-                            winTopic = cTopics[t];
-                        } else if (lTopics[t]?.content) {
-                            winTopic = lTopics[t];
-                        } else if (cTopics[t]?.content) {
-                            winTopic = cTopics[t];
-                        }
+                    TOPIC_REPORT_KEYS.forEach(t => {
+                        const candidates = [topicReports.value[t], lTopics[t], cTopics[t]].filter(x => x && x.content);
+                        if (candidates.length === 0) return;
+                        candidates.sort((a, b) => {
+                            const da = normTopicTime14(a.time);
+                            const db = normTopicTime14(b.time);
+                            if (da !== db) return db.localeCompare(da);
+                            return (Number(b.ts) || 0) - (Number(a.ts) || 0);
+                        });
+                        const winTopic = candidates[0];
                         if (winTopic && winTopic.content) {
                             topicReports.value[t] = { ...winTopic };
                             localStorage.setItem(`sentinel_topic_${t}_content`, winTopic.content);
                             localStorage.setItem(`sentinel_topic_${t}_time`, winTopic.time || '');
-                            localStorage.setItem(`sentinel_topic_${t}_ts`, winTopic.ts || '');
+                            localStorage.setItem(`sentinel_topic_${t}_ts`, String(winTopic.ts || ''));
                             writeTopicReportToDbPure(cloudDb, t, winTopic.content, winTopic.time, winTopic.ts);
                             writeTopicReportToDbPure(dbInstance, t, winTopic.content, winTopic.time, winTopic.ts);
                         }
@@ -11865,116 +12019,8 @@ createApp({
                 dbInstance.close();
                 dbInstance = cloudDb;
 
-                // 💎 5. 檢查並合流 Google Drive 上由 GAS 背景批次產出之最新戰報 (gem_strategy_batch.json)
-                let batchMergedCount = 0;
-                const mergedCodesThisRound = new Set();
-                try {
-                    const batchSearchUrl = `https://www.googleapis.com/drive/v3/files?q=name='gem_strategy_batch.json' and trashed=false&fields=files(id,name)`;
-                    const batchSearchRes = await fetch(batchSearchUrl, {
-                        headers: { Authorization: `Bearer ${googleAccessToken.value}` }
-                    });
-                    if (batchSearchRes.ok) {
-                        const batchData = await batchSearchRes.json();
-                        if (batchData.files && batchData.files.length > 0) {
-                            for (const bFile of batchData.files) {
-                                try {
-                                    const bContentRes = await fetch(`https://www.googleapis.com/drive/v3/files/${bFile.id}?alt=media`, {
-                                        headers: { Authorization: `Bearer ${googleAccessToken.value}` }
-                                    });
-                                    if (bContentRes.ok) {
-                                        const bReports = await bContentRes.json();
-                                        if (Array.isArray(bReports) && bReports.length > 0) {
-                                            bReports.forEach(rep => {
-                                                const rCode = String(rep.code).padStart(4, '0');
-                                                const rTime = rep.recordTime || (getNowDateTimeStr() + ':00');
-
-                                                // 🛡️ 雙重保險自癒：如果 rep.raw 存在，透過 parseReportText 重新提取精確點位與總結
-                                                let finalRaw = rep.raw || '';
-                                                let finalSummary = rep.summary || '';
-                                                let finalBuyLow = rep.buyLow || 0;
-                                                let finalBuyHigh = rep.buyHigh || 0;
-                                                let finalDefense = rep.defense || 0;
-                                                let finalTargetLow = rep.targetLow || 0;
-                                                let finalTargetHigh = rep.targetHigh || 0;
-
-                                                if (finalRaw) {
-                                                    const selfHealed = parseReportText(finalRaw);
-                                                    if (selfHealed) {
-                                                        if (selfHealed.summary) finalSummary = selfHealed.summary;
-                                                        if (selfHealed.buyLow !== null && selfHealed.buyLow !== undefined) finalBuyLow = selfHealed.buyLow;
-                                                        if (selfHealed.buyHigh !== null && selfHealed.buyHigh !== undefined) finalBuyHigh = selfHealed.buyHigh;
-                                                        if (selfHealed.defense !== null && selfHealed.defense !== undefined) finalDefense = selfHealed.defense;
-                                                        if (selfHealed.targetLow !== null && selfHealed.targetLow !== undefined) finalTargetLow = selfHealed.targetLow;
-                                                        if (selfHealed.targetHigh !== null && selfHealed.targetHigh !== undefined) finalTargetHigh = selfHealed.targetHigh;
-                                                    }
-                                                }
-
-                                                const rBroker = rep.broker || '關注';
-                                                const rUid = rep.uid || `${rCode}_${rBroker}`;
-
-                                                // 🛡️ 關鍵防護：先安全清除該股票在該券商帳戶的舊戰報（若有），再寫入新戰報，落實 (股票代號, 證券商) 獨立坑位
-                                                try {
-                                                    dbInstance.run("DELETE FROM gem_strategy WHERE 股票代號 = ? AND 證券商 = ?", [rCode, rBroker]);
-                                                } catch (eClean) {
-                                                    try { dbInstance.run("DELETE FROM gem_strategy WHERE 股票代號 = ?", [rCode]); } catch (eFallbackClean) {}
-                                                }
-
-                                                dbInstance.run(
-                                                    "INSERT OR REPLACE INTO gem_strategy (股票代號, 證券商, 記錄時間, 策略內容, 佈局下限, 佈局上限, 防守點, 目標下限, 目標上限, 戰情總結) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                                    [rCode, rBroker, rTime, finalRaw, finalBuyLow, finalBuyHigh, finalDefense, finalTargetLow, finalTargetHigh, finalSummary]
-                                                );
-                                                batchMergedCount++;
-                                                mergedCodesThisRound.add(rUid);
-                                                mergedCodesThisRound.add(rCode);
-                                            });
-                                        }
-                                    }
-                                    // 每個檔案處理完後安全刪除
-                                    await fetch(`https://www.googleapis.com/drive/v3/files/${bFile.id}`, {
-                                        method: 'DELETE',
-                                        headers: { Authorization: `Bearer ${googleAccessToken.value}` }
-                                    }).catch(() => {});
-                                } catch (eF) {
-                                    console.warn("處理單一戰報暫存檔例外:", eF);
-                                }
-                            }
-                            if (batchMergedCount > 0) {
-                                recordGeminiUsage('gemini-3.5-flash-lite', batchMergedCount);
-                                console.log(`💎 [雲端戰報合流] 已成功合流 ${batchMergedCount} 筆由 GAS 背景產出之最新戰報並累加用量！`);
-                            }
-                        }
-                    }
-
-                    // 🌐 5.1 檢查並合流 Google Drive 上由 GAS 產出之全域市場專題戰報 (sentinel_topic_reports.json)
-                    try {
-                        if (typeof fetchCloudTopicReports === 'function') {
-                            await fetchCloudTopicReports(true);
-                            console.log("🌐 [雲端專題合流] 已同步全域專題最新推導戰報至設備端！");
-                        }
-                    } catch (eTopicsSync) {
-                        console.warn("全域專題合流例外:", eTopicsSync);
-                    }
-
-                    // 🧹 徹底閉環清理：合流完成後，連同狀態檔 gem_batch_status.json 與佇列檔 gem_batch_queue.json 一併刪除，並重置本機狀態為閒置
-                    try {
-                        const statusSearchUrl = `https://www.googleapis.com/drive/v3/files?q=(name='gem_batch_status.json' or name='gem_batch_queue.json') and trashed=false&fields=files(id,name)`;
-                        const sSearchRes = await fetch(statusSearchUrl, { headers: { Authorization: `Bearer ${googleAccessToken.value}` } });
-                        if (sSearchRes.ok) {
-                            const sData = await sSearchRes.json();
-                            if (sData.files && sData.files.length > 0) {
-                                for (const sf of sData.files) {
-                                    await fetch(`https://www.googleapis.com/drive/v3/files/${sf.id}`, {
-                                        method: 'DELETE',
-                                        headers: { Authorization: `Bearer ${googleAccessToken.value}` }
-                                    }).catch(() => {});
-                                }
-                            }
-                        }
-                    } catch (eStatusDel) {}
-                    cloudBatchStatus.value = null;
-                } catch (eBatch) {
-                    console.warn("合流 GAS 背景戰報警告:", eBatch);
-                }
+                // 💎 5. 全通路共用：合流 Google Drive 上由 GAS 背景批次產出之個股戰報與全域專題戰報並寫入 SQLite
+                const { batchMergedCount, topicsMergedCount } = await mergeCloudGasBatchIntoDb(dbInstance);
 
                 // 🛡️ 雙向同步收斂自癒：確保 gem_strategy 與 my_stock 在上傳回 Google Drive 前完成精準除垢
                 migrateMobileDatabase(dbInstance);
@@ -12012,7 +12058,10 @@ createApp({
                 const syncTitle = isManual 
                     ? '🤝【全量鏡像同步成功】' 
                     : '🔔【雲端自動對齊完成】';
-                const batchSummary = batchMergedCount > 0 ? ` (含合流 ${batchMergedCount} 檔新戰報)` : '';
+                const mergedParts = [];
+                if (batchMergedCount > 0) mergedParts.push(`個股 ${batchMergedCount} 檔`);
+                if (topicsMergedCount > 0) mergedParts.push(`全域 ${topicsMergedCount} 項`);
+                const batchSummary = mergedParts.length > 0 ? ` (含合流 ${mergedParts.join(' + ')})` : '';
 
                 alert(
                     `${syncTitle}\n` +
@@ -12070,7 +12119,7 @@ createApp({
             syncStatus.value.message = '正在從 Google Drive 下載主檔覆蓋本地...';
 
             try {
-                const searchUrl = `https://www.googleapis.com/drive/v3/files?q=name='sentinel_vault.db' and trashed=false&fields=files(id,name,modifiedTime,size,description)`;
+                const searchUrl = `https://www.googleapis.com/drive/v3/files?q=name='sentinel_vault.db' and trashed=false&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size,description)`;
                 const searchRes = await fetch(searchUrl, {
                     headers: { Authorization: `Bearer ${googleAccessToken.value}` }
                 });
@@ -12078,12 +12127,26 @@ createApp({
 
                 if (searchData.files && searchData.files.length > 0) {
                     const targetFile = searchData.files[0];
+                    cloudDbStats.value.fileId = targetFile.id;
                     const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${targetFile.id}?alt=media`, {
                         headers: { Authorization: `Bearer ${googleAccessToken.value}` }
                     });
                     const buffer = await fileRes.arrayBuffer();
 
                     await loadDatabaseFromArrayBuffer(buffer, 'Google Drive 雲端 (單向覆蓋)');
+
+                    // 💎 單向下載同時檢查並合流 GAS 剛推導完成的個股與全域專題戰報！
+                    syncStatus.value.message = '正在檢查並合流雲端最新批次戰報與全域專題...';
+                    const { batchMergedCount, topicsMergedCount } = await mergeCloudGasBatchIntoDb(dbInstance);
+                    if (batchMergedCount > 0 || topicsMergedCount > 0) {
+                        migrateMobileDatabase(dbInstance);
+                        await saveDbToIndexedDb();
+                        const mergedBuf = dbInstance.export();
+                        await loadDatabaseFromArrayBuffer(mergedBuf.buffer, 'Google Drive 雲端 (含批次戰報合流)');
+                        // 若有收割到新批次戰報，順手回寫更新雲端主檔避免跨設備遺失
+                        await uploadBufferToGoogleDrive(mergedBuf).catch(() => {});
+                    }
+
                     updateLocalDbStats();
                     await fetchCloudDbStats();
                     markAsSynced();
@@ -12091,8 +12154,12 @@ createApp({
                     const brainDate = marketSyncMeta.value.marketDate ? `${marketSyncMeta.value.marketDate} 盤後` : '未同步';
                     const brainTotal = marketSyncMeta.value.totalStocks ? `${marketSyncMeta.value.totalStocks} 檔` : '---';
                     const brainGenTime = marketSyncMeta.value.cloudGeneratedAt || '---';
+                    const mergeParts = [];
+                    if (batchMergedCount > 0) mergeParts.push(`個股 ${batchMergedCount} 檔`);
+                    if (topicsMergedCount > 0) mergeParts.push(`全域 ${topicsMergedCount} 項`);
+                    const mergeTag = mergeParts.length > 0 ? ` (含合流 ${mergeParts.join(' + ')})` : '';
 
-                    alert(`📥 單向下載還原成功！\n\n👤 個人雲端帳本：\n已成功載入雲端最新主檔 (${(buffer.byteLength / 1024).toFixed(0)} KB)。\n• 交易紀錄：${localDbStats.value.tradeLogCount} 筆\n• 自選名冊：${localDbStats.value.myStockCount} 檔\n• 策略庫：${localDbStats.value.gemStrategyCount} 筆\n\n🧠 雲端行情大腦：\n• 行情日期：${brainDate} (${brainTotal})\n• 大腦產出：${brainGenTime}`);
+                    alert(`📥 單向下載還原成功！\n\n👤 個人雲端帳本：\n已成功載入雲端最新主檔 (${(buffer.byteLength / 1024).toFixed(0)} KB)。\n• 交易紀錄：${localDbStats.value.tradeLogCount} 筆\n• 自選名冊：${localDbStats.value.myStockCount} 檔\n• 策略庫：${localDbStats.value.gemStrategyCount} 筆${mergeTag}\n\n🧠 雲端行情大腦：\n• 行情日期：${brainDate} (${brainTotal})\n• 大腦產出：${brainGenTime}`);
                 } else {
                     alert("ℹ️ 在您的 Google Drive 中尚未找到 sentinel_vault.db。");
                 }
