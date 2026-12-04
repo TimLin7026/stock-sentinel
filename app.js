@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261204.02');
+        const appVersion = ref('v2.20261204.03');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -172,12 +172,13 @@ createApp({
         const defaultStartTab = ref(localStorage.getItem('sentinel_default_tab') || 'dashboard');
         const currentTab = ref(['macro', 'dashboard', 'stocks'].includes(defaultStartTab.value) ? defaultStartTab.value : 'dashboard');
 
-        // 🧭 全域大勢五大專題分頁 (全球美股 / 台股籌碼 / 產業輪動 / ETF焦點 / Signova網站)
-                const MACRO_TOPIC_CONFIGS = {
+        // 🧭 全域大勢六大專題分頁 (美股 / 台股 / ETF / 總經 / 持股策略 / 友站)
+        const MACRO_TOPIC_CONFIGS = {
             global: { key: 'global', name: '美股', icon: '🌐', color: 'indigo' },
             tw: { key: 'tw', name: '台股', icon: '🇹🇼', color: 'emerald' },
             etf: { key: 'etf', name: 'ETF', icon: '📈', color: 'sky' },
-            macro: { key: 'macro', name: '總經', icon: '🏦', color: 'amber' }
+            macro: { key: 'macro', name: '總經', icon: '🏦', color: 'amber' },
+            portfolio: { key: 'portfolio', name: '持股', icon: '💼', color: 'violet' }
         };
         const savedMacroTab = localStorage.getItem('sentinel_macro_sub_tab');
         const initialMacroTab = (savedMacroTab && MACRO_TOPIC_CONFIGS[savedMacroTab]) ? savedMacroTab : 'global';
@@ -194,7 +195,7 @@ createApp({
                 }, 50);
             }
         };
-        const generatingTopics = ref({ global: false, tw: false, industry: false, etf: false, macro: false });
+        const generatingTopics = ref({ global: false, tw: false, industry: false, etf: false, macro: false, portfolio: false });
         const isGeneratingTopic = (key) => !!generatingTopics.value[key];
 
         const topicReports = ref({
@@ -202,7 +203,33 @@ createApp({
             tw: { content: localStorage.getItem('sentinel_topic_tw_content') || '', time: localStorage.getItem('sentinel_topic_tw_time') || '', ts: localStorage.getItem('sentinel_topic_tw_ts') || '' },
             industry: { content: localStorage.getItem('sentinel_topic_industry_content') || '', time: localStorage.getItem('sentinel_topic_industry_time') || '', ts: localStorage.getItem('sentinel_topic_industry_ts') || '' },
             etf: { content: localStorage.getItem('sentinel_topic_etf_content') || '', time: localStorage.getItem('sentinel_topic_etf_time') || '', ts: localStorage.getItem('sentinel_topic_etf_ts') || '' },
-            macro: { content: localStorage.getItem('sentinel_topic_macro_content') || '', time: localStorage.getItem('sentinel_topic_macro_time') || '', ts: localStorage.getItem('sentinel_topic_macro_ts') || '' }
+            macro: { content: localStorage.getItem('sentinel_topic_macro_content') || '', time: localStorage.getItem('sentinel_topic_macro_time') || '', ts: localStorage.getItem('sentinel_topic_macro_ts') || '' },
+            portfolio: { content: localStorage.getItem('sentinel_topic_portfolio_content') || '', time: localStorage.getItem('sentinel_topic_portfolio_time') || '', ts: localStorage.getItem('sentinel_topic_portfolio_ts') || '' }
+        });
+
+        // 🧭 個人投資原則與帳戶規則 (供「持股策略 Gem」深度客製推演，支援跨設備 SQLite 同步)
+        const loadInitialPortfolioProfile = () => {
+            try {
+                const raw = localStorage.getItem('sentinel_portfolio_profile_json');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') {
+                        return {
+                            monthlyBudget: String(parsed.monthlyBudget || ''),
+                            targetReturnRule: String(parsed.targetReturnRule || ''),
+                            customNotes: String(parsed.customNotes || ''),
+                            updatedAt: Number(parsed.updatedAt) || 0
+                        };
+                    }
+                }
+            } catch (e) {}
+            return { monthlyBudget: '', targetReturnRule: '', customNotes: '', updatedAt: 0 };
+        };
+        const portfolioProfile = ref(loadInitialPortfolioProfile());
+        const showInlinePortfolioProfile = ref(false);
+        const hasPortfolioProfileConfigured = computed(() => {
+            const p = portfolioProfile.value || {};
+            return Boolean((p.monthlyBudget && p.monthlyBudget.trim()) || (p.targetReturnRule && p.targetReturnRule.trim()) || (p.customNotes && p.customNotes.trim()));
         });
 
         const formatTopicTime = (timeStr) => {
@@ -743,8 +770,8 @@ createApp({
             }
         };
 
-        // ─── 專題戰報 db_meta 純讀寫函式 (統一四大專題 Key: global / tw / etf / macro) ───
-        const TOPIC_REPORT_KEYS = ['global', 'tw', 'etf', 'macro'];
+        // ─── 專題戰報 db_meta 純讀寫函式 (統一五大專題 Key: global / tw / etf / macro / portfolio) ───
+        const TOPIC_REPORT_KEYS = ['global', 'tw', 'etf', 'macro', 'portfolio'];
         const normTopicTime14 = (rawTime) => {
             const d = String(rawTime || '').replace(/\D/g, '');
             return d.length >= 8 ? d.padEnd(14, '0').slice(0, 14) : '';
@@ -755,7 +782,8 @@ createApp({
                 global: { content: '', time: '', ts: '' },
                 tw: { content: '', time: '', ts: '' },
                 etf: { content: '', time: '', ts: '' },
-                macro: { content: '', time: '', ts: '' }
+                macro: { content: '', time: '', ts: '' },
+                portfolio: { content: '', time: '', ts: '' }
             };
             if (!db) return res;
             try {
@@ -785,6 +813,44 @@ createApp({
                 db.run("INSERT OR REPLACE INTO db_meta (key, value) VALUES (?, ?)", [`topic_report_${topicKey}_ts`, tStr]);
             } catch (e) {
                 console.warn("寫入專題戰報至 db_meta 警告:", e);
+            }
+        };
+
+        // ─── 🧭 個人投資原則與帳戶設定 db_meta 純讀寫函式 ───
+        const readPortfolioProfileFromDbPure = (db) => {
+            if (!db) return null;
+            try {
+                const rJson = db.exec("SELECT value FROM db_meta WHERE key = 'portfolio_profile_json'");
+                const rTime = db.exec("SELECT value FROM db_meta WHERE key = 'portfolio_profile_time'");
+                if (rJson.length > 0 && rJson[0].values && rJson[0].values[0]) {
+                    const parsed = JSON.parse(rJson[0].values[0][0] || '{}');
+                    const tNum = (rTime.length > 0 && rTime[0].values && rTime[0].values[0]) ? (Number(rTime[0].values[0][0]) || 0) : (Number(parsed.updatedAt) || 0);
+                    return {
+                        monthlyBudget: String(parsed.monthlyBudget || ''),
+                        targetReturnRule: String(parsed.targetReturnRule || ''),
+                        customNotes: String(parsed.customNotes || ''),
+                        updatedAt: tNum
+                    };
+                }
+            } catch (e) {}
+            return null;
+        };
+
+        const writePortfolioProfileToDbPure = (db, profileObj) => {
+            if (!db || !profileObj) return;
+            try {
+                const ts = Number(profileObj.updatedAt) || Date.now();
+                const cleanObj = {
+                    monthlyBudget: String(profileObj.monthlyBudget || '').trim(),
+                    targetReturnRule: String(profileObj.targetReturnRule || '').trim(),
+                    customNotes: String(profileObj.customNotes || '').trim(),
+                    updatedAt: ts
+                };
+                db.run("CREATE TABLE IF NOT EXISTS db_meta (key TEXT PRIMARY KEY, value TEXT)");
+                db.run("INSERT OR REPLACE INTO db_meta (key, value) VALUES ('portfolio_profile_json', ?)", [JSON.stringify(cleanObj)]);
+                db.run("INSERT OR REPLACE INTO db_meta (key, value) VALUES ('portfolio_profile_time', ?)", [String(ts)]);
+            } catch (e) {
+                console.warn("寫入個人投資原則至 db_meta 警告:", e);
             }
         };
 
@@ -4535,6 +4601,20 @@ createApp({
                     });
                 } catch (eTopicDb) {}
 
+                // 0.05 從 SQLite db_meta 讀取個人投資原則與帳戶規則 (時間戳較新者勝出)
+                try {
+                    const dbProf = readPortfolioProfileFromDbPure(dbInstance);
+                    const localProf = portfolioProfile.value || { updatedAt: 0 };
+                    const hasDbContent = dbProf && (dbProf.monthlyBudget || dbProf.targetReturnRule || dbProf.customNotes);
+                    const hasLocalContent = Boolean(localProf.monthlyBudget || localProf.targetReturnRule || localProf.customNotes);
+                    if (dbProf && (dbProf.updatedAt > (Number(localProf.updatedAt) || 0) || (!hasLocalContent && hasDbContent))) {
+                        portfolioProfile.value = { ...dbProf };
+                        localStorage.setItem('sentinel_portfolio_profile_json', JSON.stringify(dbProf));
+                    } else if (hasLocalContent && (Number(localProf.updatedAt) || 0) > (dbProf?.updatedAt || 0)) {
+                        writePortfolioProfileToDbPure(dbInstance, localProf);
+                    }
+                } catch (eProfDb) {}
+
                 // 0. 讀取 stock_dict (全台股代碼與名稱字典，2,400+ 檔)
                 try {
                     const dictRes = dbInstance.exec("SELECT stock_code, stock_name FROM stock_dict");
@@ -7251,14 +7331,56 @@ createApp({
             if (dbInstance) {
                 try {
                     writeGeminiSettingsToDbPure(dbInstance, cleanKey, activeM, cleanGas);
+                    writePortfolioProfileToDbPure(dbInstance, { ...portfolioProfile.value, updatedAt: Number(portfolioProfile.value.updatedAt) || Date.now() });
                     await saveDbToIndexedDb();
                     hasUnsyncedChanges.value = true;
                 } catch (eDb) {
                     console.warn("寫入 Gemini 設定至本地 DB 失敗:", eDb);
                 }
             }
+            try {
+                localStorage.setItem('sentinel_portfolio_profile_json', JSON.stringify(portfolioProfile.value));
+            } catch (eLsProf) {}
 
-            if (!quiet) showToast('✅ Gemini 與個人戰報 GAS 設定已儲存，並已綁定本地資料庫（可隨 DB 跨設備同步）！', 3000);
+            if (!quiet) showToast('✅ Gemini、GAS 與個人投資原則已儲存並綁定資料庫（支援跨設備同步）！', 3000);
+        };
+
+        const applyPortfolioProfileTemplate = () => {
+            const p = portfolioProfile.value;
+            if (!p.monthlyBudget || !p.monthlyBudget.trim()) {
+                p.monthlyBudget = '每月約 15,000 ~ 20,000 元';
+            }
+            if (!p.targetReturnRule || !p.targetReturnRule.trim()) {
+                p.targetReturnRule = '整體目標年化 8%~12%；波段個股賺 15%~20% 分批停利、跌破防守或虧 10% 減碼；核心 ETF 逢低承接長抱領息';
+            }
+            if (!p.customNotes || !p.customNotes.trim()) {
+                p.customNotes = '中信證券買賣最低收 20 元手續費，零股買賣不划算，想趁上漲分批或整筆賣出、將資金逐漸轉移到玉山證券集中管理。';
+            }
+            showToast('✨ 已帶入個人投資原則範本，請依您的實際情況微調數字後點擊「儲存原則」！', 3000);
+        };
+
+        const savePortfolioProfile = async (quiet = false) => {
+            const nowTs = Date.now();
+            const cleanObj = {
+                monthlyBudget: String(portfolioProfile.value.monthlyBudget || '').trim(),
+                targetReturnRule: String(portfolioProfile.value.targetReturnRule || '').trim(),
+                customNotes: String(portfolioProfile.value.customNotes || '').trim(),
+                updatedAt: nowTs
+            };
+            portfolioProfile.value = cleanObj;
+            try {
+                localStorage.setItem('sentinel_portfolio_profile_json', JSON.stringify(cleanObj));
+            } catch (e) {}
+            if (dbInstance) {
+                try {
+                    writePortfolioProfileToDbPure(dbInstance, cleanObj);
+                    await saveDbToIndexedDb();
+                    hasUnsyncedChanges.value = true;
+                } catch (eDb) {
+                    console.warn("儲存個人投資原則至 DB 警告:", eDb);
+                }
+            }
+            if (!quiet) showToast('✅ 個人投資原則已儲存！（已寫入資料庫，可隨雲端同步漫遊至手機/電腦）', 3000);
         };
 
         const testGeminiConnection = async () => {
@@ -7427,12 +7549,13 @@ createApp({
             { key: 'global', name: '美股大勢', icon: '🌐' },
             { key: 'tw', name: '台股籌碼', icon: '🇹🇼' },
             { key: 'etf', name: 'ETF焦點', icon: '📈' },
-            { key: 'macro', name: '全球總經', icon: '🏦' }
+            { key: 'macro', name: '全球總經', icon: '🏦' },
+            { key: 'portfolio', name: '持股策略', icon: '💼' }
         ];
 
         const openBatchTopicModal = () => {
             if (!selectedBatchTopics.value || selectedBatchTopics.value.length === 0) {
-                selectedBatchTopics.value = ['global', 'tw', 'etf', 'macro'];
+                selectedBatchTopics.value = ['global', 'tw', 'etf', 'macro', 'portfolio'];
             }
             showBatchTopicModal.value = true;
         };
@@ -7509,7 +7632,7 @@ createApp({
             try {
                 const payloadTopics = selectedBatchTopics.value.map(k => {
                     const cfg = MACRO_TOPIC_CONFIGS[k] || {};
-                    const promptCfg = INLINED_TOPIC_PROMPTS[k] || {};
+                    const promptCfg = resolveTopicPromptConfig(k);
                     return {
                         topic: k,
                         name: cfg.name || k,
@@ -8187,6 +8310,267 @@ createApp({
             }
         };
 
+        // ─── 💼 動態組裝「所有持股分析策略 Gem (portfolio)」實盤全景數據與白話操盤 Prompt ───
+        const buildPortfolioTopicPromptConfig = () => {
+            const holdings = (holdingStocks.value || []).filter(s => Number(s.shares) > 0);
+
+            // 1. 計算總資產與已實現/未實現概況
+            let totalMarketVal = 0;
+            let totalCostVal = 0;
+            holdings.forEach(s => {
+                totalMarketVal += (Number(s.price) || 0) * (Number(s.shares) || 0);
+                totalCostVal += (Number(s.costPrice) || 0) * (Number(s.shares) || 0);
+            });
+            totalMarketVal = Math.round(totalMarketVal);
+            totalCostVal = Math.round(totalCostVal);
+            const totalUnrealized = totalMarketVal - totalCostVal;
+            const totalUnrealizedRate = totalCostVal > 0 ? ((totalUnrealized / totalCostVal) * 100).toFixed(2) : '0.00';
+
+            const allHedged = hedgedRecords.value || [];
+            const totalRealized = Math.round(allHedged.reduce((acc, r) => acc + (Number(r.profit) || 0), 0));
+            const totalRealizedCost = Math.round(allHedged.reduce((acc, r) => acc + (Number(r.buyCost) || 0), 0));
+            const totalRealizedRate = totalRealizedCost > 0 ? ((totalRealized / totalRealizedCost) * 100).toFixed(2) : '0.00';
+
+            // 2. 統計近 6 個月逐月實際資金投入流水 (由 trade_log 自動精算)
+            const now = new Date();
+            const twNow = new Date(now.getTime() + (now.getTimezoneOffset() * 60000) + (8 * 3600000));
+            const curYm = `${twNow.getFullYear()}-${String(twNow.getMonth() + 1).padStart(2, '0')}`;
+            const recent6Months = [];
+            for (let i = 0; i < 6; i++) {
+                const d = new Date(twNow.getFullYear(), twNow.getMonth() - i, 1);
+                recent6Months.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+            }
+
+            const monthMap = {};
+            recent6Months.forEach(ym => { monthMap[ym] = { buy: 0, sell: 0, net: 0, count: 0 }; });
+            (recentTradeLogs.value || []).forEach(t => {
+                const digits = String(t.date || '').replace(/\D/g, '');
+                if (digits.length < 6) return;
+                const ym = `${digits.slice(0, 4)}-${digits.slice(4, 6)}`;
+                if (!monthMap[ym]) return;
+                const amt = Math.round((Number(t.price) || 0) * (Number(t.shares) || 0));
+                if (t.action === '買進') {
+                    monthMap[ym].buy += amt;
+                    monthMap[ym].net += amt;
+                    monthMap[ym].count++;
+                } else if (t.action === '賣出') {
+                    monthMap[ym].sell += amt;
+                    monthMap[ym].net -= amt;
+                    monthMap[ym].count++;
+                }
+            });
+
+            const past5Yms = recent6Months.slice(1);
+            const activePastYms = past5Yms.filter(ym => monthMap[ym].buy > 0 || monthMap[ym].sell > 0);
+            const denomMonths = activePastYms.length > 0 ? activePastYms.length : 1;
+            const sumPastBuy = (activePastYms.length > 0 ? activePastYms : [curYm]).reduce((s, ym) => s + monthMap[ym].buy, 0);
+            const sumPastNet = (activePastYms.length > 0 ? activePastYms : [curYm]).reduce((s, ym) => s + monthMap[ym].net, 0);
+            const avgMonthlyBuy = Math.round(sumPastBuy / denomMonths);
+            const avgMonthlyNet = Math.round(sumPastNet / denomMonths);
+            const thisMonthBuy = monthMap[curYm]?.buy || 0;
+            const thisMonthSell = monthMap[curYm]?.sell || 0;
+            const thisMonthNet = monthMap[curYm]?.net || 0;
+
+            const monthlyFlowLines = recent6Months.map(ym => {
+                const m = monthMap[ym];
+                const tag = ym === curYm ? `${ym} (本月至今)` : ym;
+                return `  • ${tag}：買進投入 $${m.buy.toLocaleString()}｜賣出回收 $${m.sell.toLocaleString()}｜淨投入 ${m.net >= 0 ? '+' : ''}$${m.net.toLocaleString()} (${m.count}筆交易)`;
+            }).join('\n');
+
+            // 3. 依同檔股票合併計算總權重%，同時保留各券商分帳明細、7燈訊號、除權息與個股買賣建議價
+            const groupedMap = new Map();
+            holdings.forEach(s => {
+                const c = String(s.code).trim().padStart(4, '0');
+                const sh = Number(s.shares) || 0;
+                const cp = Number(s.costPrice) || 0;
+                const pr = Number(s.price) || 0;
+                const mv = pr * sh;
+                const costAmt = cp * sh;
+                const pf = mv - costAmt;
+                const pfRate = costAmt > 0 ? ((pf / costAmt) * 100).toFixed(2) : '0.00';
+
+                if (!groupedMap.has(c)) {
+                    groupedMap.set(c, {
+                        code: c,
+                        name: s.name || c,
+                        price: pr,
+                        changePercent: Number(s.changePercent) || 0,
+                        totalShares: 0,
+                        totalMarketVal: 0,
+                        totalCostAmt: 0,
+                        accounts: [],
+                        indicatorTags: s.indicatorTags || [],
+                        buySuggestionText: s.buySuggestionText || '---',
+                        defensePrice: s.defensePrice || '---',
+                        sellSuggestionText: s.sellSuggestionText || '---'
+                    });
+                }
+                const g = groupedMap.get(c);
+                g.totalShares += sh;
+                g.totalMarketVal += mv;
+                g.totalCostAmt += costAmt;
+                g.accounts.push({
+                    broker: s.broker || '未指定券商',
+                    shares: sh,
+                    costPrice: cp,
+                    profit: Math.round(pf),
+                    profitRate: pfRate
+                });
+                if ((!g.buySuggestionText || g.buySuggestionText === '---') && s.buySuggestionText && s.buySuggestionText !== '---') {
+                    g.buySuggestionText = s.buySuggestionText;
+                }
+                if ((!g.defensePrice || g.defensePrice === '---') && s.defensePrice && s.defensePrice !== '---') {
+                    g.defensePrice = s.defensePrice;
+                }
+                if ((!g.sellSuggestionText || g.sellSuggestionText === '---') && s.sellSuggestionText && s.sellSuggestionText !== '---') {
+                    g.sellSuggestionText = s.sellSuggestionText;
+                }
+            });
+
+            const sortedGroups = Array.from(groupedMap.values()).sort((a, b) => b.totalMarketVal - a.totalMarketVal);
+
+            const holdingsDetailText = sortedGroups.length === 0
+                ? '（目前帳上尚無在編庫存持股，請針對空手狀態與個人預算給予分批建倉建議）'
+                : sortedGroups.map((g, idx) => {
+                    const weightPct = totalMarketVal > 0 ? ((g.totalMarketVal / totalMarketVal) * 100).toFixed(1) : '0.0';
+                    const avgCost = g.totalShares > 0 ? (g.totalCostAmt / g.totalShares).toFixed(2) : '0.00';
+                    const totPf = Math.round(g.totalMarketVal - g.totalCostAmt);
+                    const totPfRate = g.totalCostAmt > 0 ? ((totPf / g.totalCostAmt) * 100).toFixed(2) : '0.00';
+
+                    const accStr = g.accounts.map(a =>
+                        `${a.broker}: ${a.shares}股 / 成本$${a.costPrice} (損益 ${Number(a.profitRate) >= 0 ? '+' : ''}${a.profitRate}%, ${a.profit >= 0 ? '+' : ''}$${a.profit.toLocaleString()})`
+                    ).join(' ｜ ');
+
+                    const lightsStr = Array.isArray(g.indicatorTags) && g.indicatorTags.length > 0
+                        ? g.indicatorTags.map(t => {
+                            let state = t.type === 'bull' ? '紅燈偏多' : (t.type === 'bear' ? '綠燈偏空' : '中性');
+                            if (t.transition === 'bear-bull') state = '昨日空➔今日翻紅轉強🔥';
+                            else if (t.transition === 'bull-bear') state = '昨日多➔今日翻綠轉弱⚠️';
+                            else if (t.text === 'RSI12' && t.type === 'bull') state = '低檔搶反彈買訊🔥';
+                            else if (t.text === 'RSI12' && t.type === 'bear') state = '高檔反彈預估賣訊⚠️';
+                            return `${t.text}(${state})`;
+                        }).join('、')
+                        : '尚無指標燈號';
+
+                    const exBadge = typeof getExDividendsBadge === 'function' ? getExDividendsBadge(g.code) : null;
+                    const exStr = exBadge ? exBadge.badgeText : '近期無除權息';
+
+                    return `${idx + 1}. 【${g.code} ${g.name}】佔總資產權重 ${weightPct}%｜總股數 ${g.totalShares}股｜市值 $${Math.round(g.totalMarketVal).toLocaleString()}｜合併均價 $${avgCost} ➔ 現價 $${g.price}｜總損益 ${totPf >= 0 ? '+' : ''}$${totPf.toLocaleString()} (${Number(totPfRate) >= 0 ? '+' : ''}${totPfRate}%)\n` +
+                        `   • 分券商帳戶明細：${accStr}\n` +
+                        `   • 7大技術燈號：${lightsStr}\n` +
+                        `   • 個股戰報參考價：建議買進 ${g.buySuggestionText}｜防守價 ${g.defensePrice}｜停利目標 ${g.sellSuggestionText}\n` +
+                        `   • 除權息動態：${exStr}`;
+                }).join('\n\n');
+
+            // 4. 擷取本機現有四大專題的大盤狀態摘要作為上下文
+            const macroDigestParts = [];
+            [['global', '美股大勢'], ['tw', '台股籌碼'], ['etf', 'ETF焦點'], ['macro', '全球總經']].forEach(([tk, label]) => {
+                const rep = topicReports.value[tk];
+                if (rep && rep.content) {
+                    const snippet = rep.content.replace(/[#*`]/g, '').replace(/\s+/g, ' ').trim().slice(0, 220);
+                    macroDigestParts.push(`• ${label} (${rep.time || '近期'})：${snippet}...`);
+                }
+            });
+            const macroContextText = macroDigestParts.length > 0
+                ? macroDigestParts.join('\n')
+                : '（請結合系統即時檢索之最新台美股大盤新聞進行盤勢多空定調）';
+
+            // 5. 讀取使用者設定的個人投資原則三欄
+            const prof = portfolioProfile.value || {};
+            const budgetRule = (prof.monthlyBudget && prof.monthlyBudget.trim()) ? prof.monthlyBudget.trim() : '未特別指定（請依歷史實際月均投入金額與總本金規模給予合理建議）';
+            const returnRule = (prof.targetReturnRule && prof.targetReturnRule.trim()) ? prof.targetReturnRule.trim() : '未特別指定（請依穩健成長與技術燈號轉折給予停利/防守建議）';
+            const customRule = (prof.customNotes && prof.customNotes.trim()) ? prof.customNotes.trim() : '無額外特殊券商備註';
+
+            // 6. 動態組裝新聞檢索 Query (前 6 大重倉股 + 台股大盤籌碼)
+            const topNames = sortedGroups.slice(0, 6).map(g => g.name || g.code);
+            const dynamicQuery = ['台股大盤', '外資買賣超', ...topNames].join(' OR ') + ' when:2d';
+
+            const marketDayStr = (marketSyncMeta.value && marketSyncMeta.value.marketDate) || '最新交易日';
+
+            const portfolioDataBlock =
+`================ 【使用者個人投資原則與帳戶規則 (最高優先聖旨)】 ================
+• 每月預計投入預算：${budgetRule}
+• 目標報酬率與停利停損紀律：${returnRule}
+• 個人操作原則與券商手續費/轉移需求：${customRule}
+
+================ 【帳戶資金規模 ＆ 近 6 個月實際投入流水對照】 ================
+• 行情基準日：${marketDayStr}
+• 目前在編持有總成本 (已投入本金)：$${totalCostVal.toLocaleString()} 元
+• 目前在編持股總市值：$${totalMarketVal.toLocaleString()} 元 (共 ${sortedGroups.length} 檔標的 / ${holdings.length} 筆分帳部位)
+• 在編未實現總損益：${totalUnrealized >= 0 ? '+' : ''}$${totalUnrealized.toLocaleString()} 元 (${Number(totalUnrealizedRate) >= 0 ? '+' : ''}${totalUnrealizedRate}%)
+• 歷史已實現總損益 (FIFO銷帳)：${totalRealized >= 0 ? '+' : ''}$${totalRealized.toLocaleString()} 元 (${Number(totalRealizedRate) >= 0 ? '+' : ''}${totalRealizedRate}%，共 ${allHedged.length} 筆)
+• 歷史實際月均投入節奏：平均每月買進 $${avgMonthlyBuy.toLocaleString()} 元 ｜ 平均每月淨投入 ${avgMonthlyNet >= 0 ? '+' : ''}$${avgMonthlyNet.toLocaleString()} 元
+• 本月 (${curYm}) 至今實際出手：已買進 $${thisMonthBuy.toLocaleString()} 元 ｜ 已賣出 $${thisMonthSell.toLocaleString()} 元 ｜ 本月淨投入 ${thisMonthNet >= 0 ? '+' : ''}$${thisMonthNet.toLocaleString()} 元
+• 近 6 個月逐月實際流水明細：
+${monthlyFlowLines}
+
+================ 【當前全市場大勢參考摘要】 ================
+${macroContextText}
+
+================ 【手上全部在編持股實盤明細 (依總權重排序)】 ================
+${holdingsDetailText}`;
+
+            const systemPrompt = `# 角色與核心任務
+你是一位說話超直白、接地氣、擁有 20 年台股實戰經驗的「個人貼身投資組合管家與操盤顧問」。
+下方已注入使用者的【個人投資原則與券商手續費需求】、【近 6 個月真實資金投入流水】與【手上每一檔持股的分券商成本、權重%、7大技術燈號與除權息數據】。
+你的任務是：**結合「當前股市多空狀態」，用最白話好懂的語言，直接告訴使用者「每個月該投多少錢、現在去哪一家券商加買或賣出哪一支股票、在什麼價位動手」！**
+
+${portfolioDataBlock}
+
+【六大硬性鐵律（務必 100% 遵守）】
+1. **全程大白話、指名道姓講哪家券商**：嚴禁講空洞的法人官腔術語！每一條加減碼建議都必須像朋友聊天一樣直白寫出：「去【XX證券】買進/賣出【代號 名稱】大約幾股（約多少錢）、在什麼價位動手」！
+2. **100% 最高優先貫徹「使用者個人投資原則與券商需求」**：
+   - 若使用者有填寫券商手續費低消或帳戶轉移需求（例如：某券商零股低消 20 元不划算想轉移到另一家券商），你在規劃買賣時必須完全配合（例如：新錢一律指定買在划算的券商；高消券商裡的零股趁反彈或達標時建議「一次整筆賣清」收回資金轉過去，千萬別叫他在高消券商分批小額買賣被重複扣手續費！）。
+   - 嚴格對照使用者設定的「目標報酬率 / 停利停損紀律」，已達停利 % 門檻或觸發賣訊的股票直接點名收割！
+3. **精準比對每月投入資金**：必須拿使用者的「預計每月預算」、「近 6 個月實際月均投入」與「本月至今已買進金額」做實數據比對，結合當前大盤位階高低，明確說出「本月還剩多少錢可以買（若已超買就叫他本月先停手存現金）」以及「未來每月建議投多少錢、怎麼分給哪幾支」。
+4. **全持股點名不遺漏**：手上所有 ${sortedGroups.length} 檔在編持股，每一檔都必須被歸類進【➕ 加碼買進】、【➖ 減碼/停利/轉帳】或【🛡️ 繼續抱著】三大清單之一，絕不能漏掉任何一檔！
+5. 標題與內容嚴格分行，嚴禁在輸出中保留任何中括號 [ ]！
+6. 六大區塊必須 100% 全部寫完，總字數控制在 1,300～1,800 繁體中文字。
+
+【硬性輸出格式規範（必須且僅能輸出以下六大區塊）】
+
+### 🌡️ 現在盤勢白話定調 ＆ 你的投資目標達成體檢
+- **現在股市是什麼風向**：用 2～3 句大白話講清楚現在台美股是「順風可買」、「高檔震盪別亂追」還是「回檔撿便宜時機」。
+- **你的持股與報酬率體檢**：比對你目前的總市值、未實現與已實現報酬率% vs. 你的目標報酬率，並檢查 ETF 與個股比例、前三大重倉股有沒有太集中的問題。
+
+### 💰 每月該投多少錢？對比你現在的投入節奏
+- **你的預算 vs. 實際出手診斷**：拿「設定的每月預算」、「近 6 個月平均每月實際買進金額」與「本月至今已買金額」直接對帳，點出最近買太快還是太保守。
+- **本月剩餘額度 ＆ 未來每月建議投入金額**：依目前大盤高低位階，給出明確的新台幣建議金額（例如：本月建議只再投 $X,XXX 元／或本月已買夠先停手留現金；未來每月建議穩定投 $XX,XXX 元），並直接拆解這筆錢該怎麼分配（幾成買哪支）。
+
+### ➕ 建議【加碼買進】：去哪家券商、買哪支、什麼價位買
+（挑選符合當前盤勢、7 燈轉強如 OSC 翻紅 / RSI12 低檔買點、或核心 ETF 值得養大的標的；若目前大盤太高不宜加碼也請直白說先存現金等拉回）
+- 逐檔白話列出：**【指定券商】代號 名稱（目前總權重 X%｜均價 $A / 現價 $B）**
+  • **為什麼買它**：用白話結合盤勢題材、7 燈訊號與你的投資原則說明
+  • **怎麼掛單**：建議在什麼價位區間買、大約買幾股或投多少元
+
+### ➖ 建議【減碼 / 達標停利 / 轉移帳戶】：先賣哪家券商的哪支股票
+（挑選已達你的停利%目標、出現 RSI12 賣訊 / OSC 翻綠、權重太高、破防守價，或需要配合你轉移券商省手續費的部位）
+- 逐檔白話列出：**【指定要賣的券商】代號 名稱（該帳持有 X 股｜成本 $A｜損益 +Y%）**
+  • **為什麼先處理這筆**：直白點破達標鎖利、技術轉弱、或省手續費轉移帳戶的原因
+  • **怎麼掛單**：建議在什麼價位賣、一次全賣還是先賣幾股、收回約多少現金
+
+### 🛡️ 建議【繼續抱著領息 / 觀望】的底倉名單
+（把上面沒點到名的其餘在編持股全部列出來，確保手上每一檔都有交代）
+- 逐檔一行大白話交代：**代號 名稱（所在券商｜權重 X%｜損益 Y%）** ➔ 為什麼現在不用動、近期除息領息提醒、以及萬一跌破多少錢再來處理。
+
+### 🎯 照著做！近期先後下單步驟清單（1-2-3 行動劇本）
+- 把上面的買賣動作排成最直覺的 1、2、3、4 先後步驟（例如：第一步先在【某券商】掛多少錢賣出哪支收回現金 ➔ 第二步本月剩餘預算等哪支跌到多少錢在【某券商】買進幾股），讓你打開券商 App 照著順序就能輕鬆做完！`;
+
+            return {
+                name: '持股配置與加減碼策略',
+                query: dynamicQuery,
+                systemPrompt: systemPrompt,
+                portfolioDataBlock: portfolioDataBlock
+            };
+        };
+
+        const resolveTopicPromptConfig = (topicKey) => {
+            if (topicKey === 'portfolio') {
+                return buildPortfolioTopicPromptConfig();
+            }
+            return INLINED_TOPIC_PROMPTS[topicKey] || INLINED_TOPIC_PROMPTS.global;
+        };
+
         const triggerGenerateTopic = async (topicKey, customModel = null) => {
             if (isGeneratingTopic(topicKey)) return;
             const cfg = MACRO_TOPIC_CONFIGS[topicKey] || MACRO_TOPIC_CONFIGS.global;
@@ -8224,7 +8608,7 @@ createApp({
                 // 優先嘗試使用使用者的 GAS Web App (🌟 前端動態注入最新 Prompt & Query 實時熱更新)
                 if (gas && gas.startsWith('https://script.google.com/macros/s/')) {
                     try {
-                        const promptConfig = INLINED_TOPIC_PROMPTS[topicKey] || INLINED_TOPIC_PROMPTS.global;
+                        const promptConfig = resolveTopicPromptConfig(topicKey);
                         const postPayload = {
                             action: "generate_topic_report",
                             topic: topicKey,
@@ -8260,12 +8644,15 @@ createApp({
                 // 若無 GAS 或 GAS 回傳異常，前端直連 Gemini API 雙軌備援
                 if (!result) {
                     const nowTimeStr = new Date().toLocaleString('zh-TW', { hour12: false });
-                    const promptConfig = INLINED_TOPIC_PROMPTS[topicKey] || INLINED_TOPIC_PROMPTS.global;
+                    const promptConfig = resolveTopicPromptConfig(topicKey);
                     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(key)}`;
+                    const userPromptText = topicKey === 'portfolio'
+                        ? `【當前分析時間】${nowTimeStr}\n【專題領域】個人全持股配置與加減碼白話策略\n請緊扣系統注入的個人投資原則、近6個月資金流水與全量持股實盤數據，結合當前台美股盤勢，嚴格依六大區塊輸出大白話分券商操作指引：`
+                        : `【當前檢索時間】${nowTimeStr}\n【專題領域】${cfg.name}\n請根據當前最新市場動態、全球股市/台股最新行情與重大新聞事實，嚴格依據系統規範格式輸出繁體中文深度戰報：`;
                     
                     const payload = {
                         systemInstruction: { parts: [{ text: promptConfig.systemPrompt }] },
-                        contents: [{ role: "user", parts: [{ text: `【當前檢索時間】${nowTimeStr}\n【專題領域】${cfg.name}\n請根據當前最新市場動態、全球股市/台股最新行情與重大新聞事實，嚴格依據系統規範格式輸出繁體中文深度戰報：` }] }],
+                        contents: [{ role: "user", parts: [{ text: userPromptText }] }],
                         generationConfig: { 
                             temperature: 0.2, 
                             maxOutputTokens: 4096 
@@ -8973,10 +9360,10 @@ createApp({
             showToast(`🚀 正在組裝 ${dispatchSummary} 並派工至 Google 雲端背景...`, 4000);
 
             try {
-                // 1. 組裝全域專題 (若有勾選)
+                // 1. 組裝全域專題 (若有勾選，含動態打包全持股實盤數據之 portfolio)
                 const payloadTopics = (selectedBatchTopics.value || []).map(k => {
                     const cfg = MACRO_TOPIC_CONFIGS[k] || {};
-                    const promptCfg = (typeof INLINED_TOPIC_PROMPTS !== 'undefined' && INLINED_TOPIC_PROMPTS[k]) ? INLINED_TOPIC_PROMPTS[k] : {};
+                    const promptCfg = resolveTopicPromptConfig(k);
                     return {
                         topic: k,
                         name: cfg.name || k,
@@ -11704,6 +12091,24 @@ createApp({
                     console.warn("合流專題戰報異常:", eSyncTopics);
                 }
 
+                // 0.26 合流個人投資原則與帳戶設定 (db_meta.portfolio_profile_* - 時間戳最新者勝出，支援跨設備漫遊)
+                try {
+                    const lProf = readPortfolioProfileFromDbPure(dbInstance);
+                    const cProf = readPortfolioProfileFromDbPure(cloudDb);
+                    const mProf = portfolioProfile.value;
+                    const profCandidates = [mProf, lProf, cProf].filter(p => p && (p.monthlyBudget || p.targetReturnRule || p.customNotes || p.updatedAt > 0));
+                    if (profCandidates.length > 0) {
+                        profCandidates.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+                        const winProf = profCandidates[0];
+                        portfolioProfile.value = { ...winProf };
+                        localStorage.setItem('sentinel_portfolio_profile_json', JSON.stringify(winProf));
+                        writePortfolioProfileToDbPure(cloudDb, winProf);
+                        writePortfolioProfileToDbPure(dbInstance, winProf);
+                    }
+                } catch (eSyncProf) {
+                    console.warn("合流個人投資原則警告:", eSyncProf);
+                }
+
                 // 0.3 合流預設起始首頁 (db_meta.default_start_tab - 跨設備雙向對齊，時間最新優先)
                 try {
                     const lTab = readDefaultStartTabFromDbPure(dbInstance);
@@ -12428,6 +12833,11 @@ createApp({
             macroSubTab,
             setMacroSubTab,
             topicReports,
+            portfolioProfile,
+            showInlinePortfolioProfile,
+            hasPortfolioProfileConfigured,
+            applyPortfolioProfileTemplate,
+            savePortfolioProfile,
             isGeneratingTopic,
             triggerGenerateTopic,
             formatTopicReportHtml,

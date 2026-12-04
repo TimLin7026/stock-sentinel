@@ -432,36 +432,42 @@
             <section v-if="isAppUnlocked && currentTab === 'macro'" class="space-y-4">
 
 
-                <!-- 頂部 5 大專題導航列 (支援自動換行 flex-wrap，手機端 100% 完整不截斷) -->
+                <!-- 頂部 6 大專題導航列 (手機窄屏單列緊湊自適應，100% 完整不截斷) -->
                 <div :class="theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'" 
-                     class="flex items-center justify-between gap-1 p-1.5 rounded-2xl border text-xs font-semibold">
+                     class="flex items-center justify-between gap-1 p-1.5 rounded-2xl border text-[11px] sm:text-xs font-semibold">
                     <button @click="setMacroSubTab('global')"
                             :class="macroSubTab === 'global' ? 'bg-indigo-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1.5 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
                         <span>🌐</span>
                         <span>美股</span>
                     </button>
                     <button @click="setMacroSubTab('tw')"
                             :class="macroSubTab === 'tw' ? 'bg-emerald-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1.5 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
                         <span>🇹🇼</span>
                         <span>台股</span>
                     </button>
                     <button @click="setMacroSubTab('etf')"
                             :class="macroSubTab === 'etf' ? 'bg-sky-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1.5 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
                         <span>📈</span>
                         <span>ETF</span>
                     </button>
                     <button @click="setMacroSubTab('macro')"
                             :class="macroSubTab === 'macro' ? 'bg-amber-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1.5 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
                         <span>🏦</span>
                         <span>總經</span>
                     </button>
+                    <button @click="setMacroSubTab('portfolio')"
+                            :class="macroSubTab === 'portfolio' ? 'bg-violet-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
+                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
+                        <span>💼</span>
+                        <span>持股</span>
+                    </button>
                     <button @click="setMacroSubTab('signova')"
                             :class="macroSubTab === 'signova' ? (theme === 'dark' ? 'bg-slate-700 text-white shadow' : 'bg-slate-800 text-white shadow') : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1.5 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
                         <span>🧭</span>
                         <span>友站</span>
                     </button>
@@ -496,9 +502,23 @@
                             </span>
                         </div>
 
-                        <!-- 底部/右側：[💎 生成戰報] ＋ [📋 複製] -->
+                        <!-- 底部/右側：[📝 投資原則(持股專屬)] ＋ [💎 生成戰報] ＋ [📋 複製] -->
                         <div class="flex items-center justify-end space-x-1.5 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0"
                              :class="theme === 'dark' ? 'border-slate-800/80' : 'border-slate-100'">
+
+                            <!-- 🧭 持股頁籤專屬：快捷展開「個人投資原則」按鈕 -->
+                            <button v-if="macroSubTab === 'portfolio'"
+                                    @click="showInlinePortfolioProfile = !showInlinePortfolioProfile"
+                                    type="button"
+                                    :class="hasPortfolioProfileConfigured
+                                        ? 'bg-violet-600/20 text-violet-400 border-violet-500/40 hover:bg-violet-600/30'
+                                        : (theme === 'dark' ? 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200')"
+                                    class="px-2 py-1 rounded-lg text-xs font-semibold border transition flex items-center space-x-1 active:scale-95 shrink-0"
+                                    title="查看或修改您的每月預算、目標報酬率%與券商轉移規則">
+                                <span>📝</span>
+                                <span>投資原則</span>
+                                <i class="fa-solid text-[9px]" :class="showInlinePortfolioProfile ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                            </button>
 
                             <!-- Gem 按鈕 (靜態 [💎 生成戰報] / 呼叫中旋轉 [🔄 更新戰報]) -->
                             <button @click="openTopicReportPicker(macroSubTab)" 
@@ -518,6 +538,52 @@
                                     title="一鍵複製此專題戰報全文">
                                 <i class="fa-regular fa-copy text-[11px]"></i>
                                 <span class="ml-1 font-semibold">複製</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 🧭 持股頁籤專屬：內嵌折疊「個人投資原則與帳戶設定」快捷面板 -->
+                    <div v-if="macroSubTab === 'portfolio' && showInlinePortfolioProfile"
+                         :class="theme === 'dark' ? 'bg-slate-900/95 border-violet-500/40' : 'bg-violet-50/40 border-violet-200 shadow-sm'"
+                         class="p-3.5 rounded-2xl border space-y-2.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <div class="font-bold flex items-center space-x-1.5" :class="theme === 'dark' ? 'text-violet-300' : 'text-violet-800'">
+                                <span>🧭</span>
+                                <span>個人投資原則與帳戶規則（AI 將 100% 依此為您規劃各券商加減碼）</span>
+                            </div>
+                            <button @click="applyPortfolioProfileTemplate" type="button"
+                                    class="text-[11px] px-2 py-0.5 rounded-lg bg-violet-500/15 text-violet-400 hover:bg-violet-500/25 border border-violet-500/30 font-semibold shrink-0">
+                                ✨ 帶入範本
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">💰 每月預計投入預算：</label>
+                                <input v-model="portfolioProfile.monthlyBudget" type="text"
+                                       placeholder="例：每月 15,000 ~ 20,000 元"
+                                       :class="theme === 'dark' ? 'bg-slate-950 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'"
+                                       class="w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-violet-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">🎯 目標報酬率 ／ 停利停損紀律：</label>
+                                <input v-model="portfolioProfile.targetReturnRule" type="text"
+                                       placeholder="例：年化 10%；個股賺 15% 分批停利、ETF 不停損"
+                                       :class="theme === 'dark' ? 'bg-slate-950 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'"
+                                       class="w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-violet-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">📜 個人操作原則與券商手續費／轉移規則：</label>
+                            <textarea v-model="portfolioProfile.customNotes" rows="2"
+                                      placeholder="例：中信買賣最低收 20 元手續費零股不划算，想趁上漲整筆賣出，逐漸轉移到玉山證券..."
+                                      :class="theme === 'dark' ? 'bg-slate-950 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'"
+                                      class="w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500 leading-relaxed"></textarea>
+                        </div>
+                        <div class="flex items-center justify-between pt-0.5">
+                            <span class="text-[10px] text-slate-400">💾 儲存後會寫入本地資料庫並隨雲端同步至手機／電腦</span>
+                            <button @click="savePortfolioProfile(false)" type="button"
+                                    class="px-3 py-1.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white shadow transition active:scale-95">
+                                儲存原則
                             </button>
                         </div>
                     </div>
@@ -1842,6 +1908,57 @@
                             💡 金鑰僅儲存於您當前設備本地（不共用、零外洩），每位使用者享有 Google 官方每日龐大免費配額。
                         </div>
                     </div>
+
+                    <!-- 🧭 個人投資原則與帳戶設定卡片（專供「💼 持股策略 Gem」客製化白話診斷） -->
+                    <div :class="theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'" class="border rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="font-bold text-xs flex items-center space-x-1.5" :class="theme === 'dark' ? 'text-slate-100' : 'text-slate-900'">
+                                    <span>🧭</span>
+                                    <span>個人投資原則與券商帳戶設定</span>
+                                </h3>
+                                <p class="text-[10px] text-slate-400 mt-0.5">供「全域大勢 ➔ 💼 持股」AI 戰報比對您的預算、目標報酬率與手續費規則（隨雲端同步漫遊）</p>
+                            </div>
+                            <button @click="applyPortfolioProfileTemplate" type="button"
+                                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-violet-500/15 text-violet-400 hover:bg-violet-500/25 border border-violet-500/30 transition shrink-0">
+                                ✨ 帶入填寫範本
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">💰 每月預計投入預算：</label>
+                                <input v-model="portfolioProfile.monthlyBudget" type="text"
+                                       placeholder="例如：每月 15,000 ~ 20,000 元"
+                                       :class="theme === 'dark' ? 'bg-slate-950 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'"
+                                       class="w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-400 mb-1">🎯 目標報酬率 ／ 停利停損紀律：</label>
+                                <input v-model="portfolioProfile.targetReturnRule" type="text"
+                                       placeholder="例如：年化 10%；個股賺 15% 分批停利、跌 10% 減碼"
+                                       :class="theme === 'dark' ? 'bg-slate-950 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'"
+                                       class="w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500">
+                            </div>
+                        </div>
+
+                        <div class="text-xs">
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">📜 個人操作原則與券商手續費／帳戶轉移需求：</label>
+                            <textarea v-model="portfolioProfile.customNotes" rows="3"
+                                      placeholder="例如：中信買賣最低要收 20 塊手續費，零股不划算，想趁上漲整筆賣出並逐漸轉移到玉山證券；核心資產希望以穩定領息 ETF 為主..."
+                                      :class="theme === 'dark' ? 'bg-slate-950 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'"
+                                      class="w-full border rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-violet-500 leading-relaxed"></textarea>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[10px] text-slate-400">💡 支援跨設備雲端雙向同步，電腦填好後手機同步即自動生效。</span>
+                            <button @click="savePortfolioProfile(false)" type="button"
+                                    class="bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold py-2 px-4 rounded-xl text-xs shadow-sm transition active:scale-95 flex items-center space-x-1.5 shrink-0">
+                                <i class="fa-solid fa-floppy-disk text-[11px]"></i>
+                                <span>儲存投資原則</span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- 🛠️ 【Tab 3: 系統與維護】 -->
@@ -2805,15 +2922,15 @@
 
                 </div>
 
-                <!-- 🌐 全域四大市場專題勾選區 (支援合併批次派工) -->
+                <!-- 🌐 全域市場與持股專題勾選區 (1 row 2 col 雙欄對齊個股) -->
                 <div class="p-2.5 rounded-2xl border space-y-1.5"
                      :class="theme === 'dark' ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-100/70 border-slate-200'">
                     <div class="flex items-center justify-between text-xs font-bold"
                          :class="theme === 'dark' ? 'text-slate-300' : 'text-slate-700'">
                         <span class="flex items-center space-x-1.5">
                             <span>🌐</span>
-                            <span>全域市場專題戰報</span>
-                            <span class="text-[10px] font-normal text-slate-400">(已選 {{ selectedBatchTopics.length }}/4 項)</span>
+                            <span>全域市場與持股專題</span>
+                            <span class="text-[10px] font-normal text-slate-400">(已選 {{ selectedBatchTopics.length }}/{{ batchTopicOptions.length }} 項)</span>
                         </span>
                         <div class="flex items-center space-x-1">
                             <button @click="selectAllBatchTopics" type="button" class="text-[10px] px-1.5 py-0.5 rounded text-indigo-400 hover:text-indigo-300 font-medium">全選</button>
@@ -3013,10 +3130,12 @@
                 </div>
             </div> <!-- 📱 結束直式單欄佈局 -->
 
-            <!-- 🖥️ 模式二：橫式寬版上下佈局 (Landscape Layout: 上下排版 + 1 row 2 檔股票 + 完整戰報日期) -->
-            <div v-else class="p-3 space-y-2.5 flex flex-col flex-1 min-h-0 overflow-hidden">
-                <!-- 📊 雲端推導即時進度儀表板 (橫屏常駐顯示) -->
-                <div class="p-3 rounded-2xl border transition-all flex-shrink-0"
+            <!-- 🖥️ 模式二：橫式寬版上下佈局 (專題與個股皆採用 1 row 2 col 雙欄對齊 + 隨頁自然滾動) -->
+            <div v-else class="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <!-- 橫屏隨頁自然滾動容器 -->
+                <div class="p-3 space-y-2.5 flex-1 overflow-y-auto no-scrollbar min-h-0">
+                <!-- 📊 雲端推導即時進度儀表板 -->
+                <div class="p-3 rounded-2xl border transition-all"
                      :class="isCloudBatchRunning 
                         ? 'bg-gradient-to-r from-sky-500/10 via-indigo-500/10 to-purple-500/10 border-sky-500/40 shadow-sm'
                         : (cloudBatchStatus && cloudBatchStatus.status === 'completed' && cloudBatchStatus.completedCount > 0
@@ -3110,15 +3229,15 @@
                     </div>
                 </div>
 
-                <!-- 🌐 全域四大市場專題勾選區 (橫屏一體化支援) -->
-                <div class="p-2 rounded-2xl border flex-shrink-0 space-y-1.5"
+                <!-- 🌐 全域市場與持股專題勾選區 (橫屏採用與個股一致之 1 row 2 col 雙欄對齊) -->
+                <div class="p-2.5 rounded-2xl border space-y-2"
                      :class="theme === 'dark' ? 'bg-slate-900/60 border-slate-800' : 'bg-slate-100/70 border-slate-200'">
                     <div class="flex items-center justify-between text-xs font-bold"
                          :class="theme === 'dark' ? 'text-slate-300' : 'text-slate-700'">
                         <span class="flex items-center space-x-1.5">
                             <span>🌐</span>
-                            <span>全域市場專題戰報</span>
-                            <span class="text-[10px] font-normal text-slate-400">(已選 {{ selectedBatchTopics.length }}/4 項)</span>
+                            <span>全域市場與持股專題</span>
+                            <span class="text-[10px] font-normal text-slate-400">(已選 {{ selectedBatchTopics.length }}/{{ batchTopicOptions.length }} 項)</span>
                         </span>
                         <div class="flex items-center space-x-1.5">
                             <button @click="selectAllBatchTopics" type="button" class="text-[10px] px-2 py-0.5 rounded text-indigo-400 hover:text-indigo-300 font-medium">全選專題</button>
@@ -3127,41 +3246,38 @@
                         </div>
                     </div>
                     
-                    <!-- 4欄橫向專題卡片 (含戰報更新日期時間) -->
-                    <div class="grid grid-cols-4 gap-2">
+                    <!-- 雙欄專題卡片 (1 row 2 col，單行左右對齊個股卡片規格) -->
+                    <div class="grid grid-cols-2 gap-2">
                         <div v-for="t in batchTopicOptions" :key="t.key"
                              @click="toggleBatchTopic(t.key)"
                              :class="isBatchTopicSelected(t.key) 
                                  ? (theme === 'dark' ? 'bg-indigo-950/40 border-indigo-500/60 shadow-sm' : 'bg-indigo-50/80 border-indigo-400 shadow-sm')
                                  : (theme === 'dark' ? 'bg-slate-950/40 border-slate-800 hover:bg-slate-800/40' : 'bg-white border-slate-200 hover:bg-slate-50')"
-                             class="p-2 rounded-xl border flex flex-col space-y-1 cursor-pointer transition select-none">
-                            <div class="flex items-center justify-between gap-1">
-                                <div class="flex items-center space-x-1.5 min-w-0">
-                                    <input type="checkbox" :checked="isBatchTopicSelected(t.key)" @click.stop="toggleBatchTopic(t.key)"
-                                           class="w-3.5 h-3.5 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer flex-shrink-0">
-                                    <span class="text-xs leading-none shrink-0">{{ t.icon }}</span>
-                                    <span class="font-bold text-xs truncate" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-800'">{{ t.name }}</span>
-                                </div>
-                                <!-- 三色時效徽章 -->
-                                <div class="shrink-0">
-                                    <span v-if="topicReports[t.key]?.content"
-                                          class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold border"
-                                          :class="getTopicFreshnessLevel(t.key) === 'green'
-                                              ? 'bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border-emerald-500/30'
-                                              : (getTopicFreshnessLevel(t.key) === 'yellow'
-                                                  ? 'bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/30'
-                                                  : 'bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-500/30')">
-                                        {{ getTopicFreshnessLevel(t.key) === 'green' ? '🟢 最新' : (getTopicFreshnessLevel(t.key) === 'yellow' ? '🟡 待補' : '🔴 過期') }}
-                                    </span>
-                                    <span v-else class="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/30">
-                                        🔴 無戰報
-                                    </span>
-                                </div>
+                             class="p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition select-none">
+                            <div class="flex items-center space-x-2.5 min-w-0">
+                                <input type="checkbox" :checked="isBatchTopicSelected(t.key)" @click.stop="toggleBatchTopic(t.key)"
+                                       class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer flex-shrink-0">
+                                <span class="text-sm leading-none shrink-0">{{ t.icon }}</span>
+                                <span class="font-bold text-xs truncate" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-800'">{{ t.name }}</span>
                             </div>
-                            <!-- 更新日期時間列 -->
-                            <div class="pl-5 text-[10px] font-mono text-slate-400 truncate">
-                                <span v-if="topicReports[t.key]?.content && topicReports[t.key]?.time">🕒 {{ formatTopicReportDisplayDate(topicReports[t.key].time) }}</span>
-                                <span v-else>尚未生成戰報</span>
+                            <!-- 三色時效與完整日期時間標籤 (100% 對齊下方個股卡片) -->
+                            <div class="text-right shrink-0 pl-2">
+                                <span v-if="!topicReports[t.key]?.content"
+                                      class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/30">
+                                    🔴 戰報過期 (無戰報)
+                                </span>
+                                <span v-else-if="getTopicFreshnessLevel(t.key) === 'red'"
+                                      class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/30">
+                                    🔴 戰報過期 ({{ formatTopicReportDisplayDate(topicReports[t.key].time) }})
+                                </span>
+                                <span v-else-if="getTopicFreshnessLevel(t.key) === 'yellow'"
+                                      class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/30">
+                                    🟡 待補更新 ({{ formatTopicReportDisplayDate(topicReports[t.key].time) }})
+                                </span>
+                                <span v-else
+                                      class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30">
+                                    🟢 戰報最新 ({{ formatTopicReportDisplayDate(topicReports[t.key].time) }})
+                                </span>
                             </div>
                         </div>
                     </div>
@@ -3240,8 +3356,8 @@
                     </div>
                 </div>
 
-                <!-- 待選個股清單 (可捲動區，雙欄 Grid，1 row 放 2 檔股票，完整顯示戰報日期) -->
-                <div class="flex-1 overflow-y-auto no-scrollbar pr-1 min-h-0">
+                <!-- 待選個股清單 (雙欄 Grid，1 row 放 2 檔股票，完整顯示戰報日期) -->
+                <div class="pr-0.5">
                     <div class="grid grid-cols-2 gap-2">
                         <div v-for="stk in filteredBatchCandidateStocks" :key="stk.uid || (stk.code + '_' + (stk.broker || '關注'))"
                              @click="toggleBatchStock(stk)"
@@ -3287,10 +3403,11 @@
                     <div v-if="filteredBatchCandidateStocks.length === 0" class="text-center py-12 text-slate-400 text-xs col-span-2">
                         目前條件下無符合之股票
                     </div>
-                </div>
+                </div> <!-- 結束橫屏個股清單 -->
+                </div> <!-- 結束橫屏隨頁自然滾動容器 -->
 
-                <!-- 底部派工與提示 (橫版固定操作列，注入 Safe Area 邊距) -->
-                <div class="pt-2 border-t flex-shrink-0 space-y-1.5 select-none" 
+                <!-- 底部派工與提示 (橫版固定操作列，注入 px-3 與 Safe Area 邊距) -->
+                <div class="px-3 pt-2 border-t flex-shrink-0 space-y-1.5 select-none" 
                      :class="theme === 'dark' ? 'border-slate-800 bg-[#0b0f19]' : 'border-slate-200 bg-slate-50'"
                      style="padding-bottom: max(0.85rem, calc(env(safe-area-inset-bottom) + 0.5rem));">
                     <div class="text-[10px] text-slate-400 leading-tight flex items-center justify-between">
@@ -4103,6 +4220,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261204.02"></script>
+    <script src="app.js?v=2.20261204.03"></script>
 </body>
 </html>
