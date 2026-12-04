@@ -506,6 +506,20 @@
                         <div class="flex items-center justify-end space-x-1.5 shrink-0 pt-1.5 sm:pt-0 border-t sm:border-t-0"
                              :class="theme === 'dark' ? 'border-slate-800/80' : 'border-slate-100'">
 
+                            <!-- 🔍 美股/台股/ETF/總經專屬：快捷展開「關注議題」按鈕 -->
+                            <button v-if="['global', 'tw', 'etf', 'macro'].includes(macroSubTab)"
+                                    @click="showInlineTopicInterests = !showInlineTopicInterests"
+                                    type="button"
+                                    :class="(hasTopicInterestForScope('common') || hasTopicInterestForScope(macroSubTab))
+                                        ? 'bg-sky-600/20 text-sky-400 border-sky-500/40 hover:bg-sky-600/30'
+                                        : (theme === 'dark' ? 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200')"
+                                    class="px-2 py-1 rounded-lg text-xs font-semibold border transition flex items-center space-x-1 active:scale-95 shrink-0"
+                                    title="設定共用與本專題專屬爬文關注議題（將自動加入 Google News 爬文分析）">
+                                <span>🔍</span>
+                                <span>關注議題</span>
+                                <i class="fa-solid text-[9px]" :class="showInlineTopicInterests ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                            </button>
+
                             <!-- 🧭 持股頁籤專屬：快捷展開「個人投資原則」按鈕 -->
                             <button v-if="macroSubTab === 'portfolio'"
                                     @click="showInlinePortfolioProfile = !showInlinePortfolioProfile"
@@ -538,6 +552,80 @@
                                     title="一鍵複製此專題戰報全文">
                                 <i class="fa-regular fa-copy text-[11px]"></i>
                                 <span class="ml-1 font-semibold">複製</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 🔍 美股/台股/ETF/總經專屬：內嵌折疊「共用 ＋ 本專題專屬爬文關注議題」快捷面板 -->
+                    <div v-if="['global', 'tw', 'etf', 'macro'].includes(macroSubTab) && showInlineTopicInterests"
+                         :class="theme === 'dark' ? 'bg-slate-900/95 border-sky-500/40' : 'bg-sky-50/40 border-sky-200 shadow-sm'"
+                         class="p-3.5 rounded-2xl border space-y-3 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="font-bold flex items-center space-x-1.5" :class="theme === 'dark' ? 'text-sky-300' : 'text-sky-800'">
+                                <span>🔍</span>
+                                <span>爬文關注議題設定（自動加入 Google News 即時爬文）</span>
+                            </div>
+                            <button @click="applyTopicInterestsTemplate" type="button"
+                                    class="text-[11px] px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 font-semibold shrink-0">
+                                ✨ 帶入範本
+                            </button>
+                        </div>
+
+                        <!-- 上層：🌐 四大專題共用議題 -->
+                        <div :class="theme === 'dark' ? 'bg-slate-950/60 border-slate-800' : 'bg-white/80 border-slate-200'"
+                             class="p-2.5 rounded-xl border space-y-2">
+                            <div class="text-[11px] font-bold flex items-center space-x-1" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-700'">
+                                <span>🌐</span>
+                                <span>共用議題（美股 / 台股 / ETF / 總經 全部自動套用）</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">共用爬文關鍵字（頓號/逗號分隔）：</label>
+                                    <input v-model="topicInterests.common.keywords" type="text"
+                                           placeholder="例：AI伺服器、聯準會降息、地緣政治"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">共用追蹤分析重點（選填）：</label>
+                                    <input v-model="topicInterests.common.focusNotes" type="text"
+                                           placeholder="例：追蹤利率轉折與 AI 資本支出對股債影響"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 下層：當前專題專屬議題 -->
+                        <div :class="theme === 'dark' ? 'bg-slate-950/60 border-slate-800' : 'bg-white/80 border-slate-200'"
+                             class="p-2.5 rounded-xl border space-y-2">
+                            <div class="text-[11px] font-bold flex items-center space-x-1" :class="theme === 'dark' ? 'text-sky-300' : 'text-sky-700'">
+                                <span>{{ MACRO_TOPIC_CONFIGS[macroSubTab]?.icon }}</span>
+                                <span>{{ MACRO_TOPIC_CONFIGS[macroSubTab]?.name }}專屬議題（僅本專題套用）</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">{{ MACRO_TOPIC_CONFIGS[macroSubTab]?.name }}專屬爬文關鍵字：</label>
+                                    <input v-model="topicInterests[macroSubTab].keywords" type="text"
+                                           :placeholder="macroSubTab === 'global' ? '例：輝達GB200、台積電ADR、美股七巨頭' : (macroSubTab === 'tw' ? '例：CoWoS、光通訊CPO、重電、無人機' : (macroSubTab === 'etf' ? '例：00919平準金、主動式ETF、美債20年' : '例：新台幣匯率、日本央行、關稅政策'))"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">{{ MACRO_TOPIC_CONFIGS[macroSubTab]?.name }}專屬追蹤重點（選填）：</label>
+                                    <input v-model="topicInterests[macroSubTab].focusNotes" type="text"
+                                           placeholder="例：點名受惠台美股代表標的與風險留意點"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-0.5">
+                            <span class="text-[10px] text-slate-400">💾 儲存後隨雲端同步；下次按「💎 生成」或批次派工立即加入爬文！</span>
+                            <button @click="saveTopicInterests(false)" type="button"
+                                    class="px-3 py-1.5 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white shadow transition active:scale-95 shrink-0">
+                                儲存議題
                             </button>
                         </div>
                     </div>
@@ -1956,6 +2044,94 @@
                                     class="bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-bold py-2 px-4 rounded-xl text-xs shadow-sm transition active:scale-95 flex items-center space-x-1.5 shrink-0">
                                 <i class="fa-solid fa-floppy-disk text-[11px]"></i>
                                 <span>儲存投資原則</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 🔍 全域專題爬文關注議題設定卡片（支援共用＋美股/台股/ETF/總經各別設定） -->
+                    <div :class="theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'" class="border rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-bold text-xs flex items-center space-x-1.5" :class="theme === 'dark' ? 'text-slate-100' : 'text-slate-900'">
+                                    <span>🔍</span>
+                                    <span>全域專題爬文關注議題設定</span>
+                                </h3>
+                                <p class="text-[10px] text-slate-400 mt-0.5">將個人感興趣議題自動加入 Google News 即時爬文，產出「共用＋各專題專屬」追蹤分析</p>
+                            </div>
+                            <button @click="applyTopicInterestsTemplate" type="button"
+                                    class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 border border-sky-500/30 transition shrink-0">
+                                ✨ 帶入填寫範本
+                            </button>
+                        </div>
+
+                        <!-- 上半部：🌐 共用議題 -->
+                        <div :class="theme === 'dark' ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'"
+                             class="p-3 rounded-xl border space-y-2 text-xs">
+                            <div class="text-[11px] font-bold flex items-center space-x-1" :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-700'">
+                                <span>🌐</span>
+                                <span>四大專題共用議題（美股 / 台股 / ETF / 總經 皆自動爬文）</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">共用爬文關鍵字（頓號/逗號分隔）：</label>
+                                    <input v-model="topicInterests.common.keywords" type="text"
+                                           placeholder="例如：AI伺服器、聯準會降息、地緣政治"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">共用追蹤分析重點（選填）：</label>
+                                    <input v-model="topicInterests.common.focusNotes" type="text"
+                                           placeholder="例如：特別追蹤 AI 資本支出循環與利率轉折"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 下半部：各別專題專屬切換與編輯 -->
+                        <div :class="theme === 'dark' ? 'bg-slate-950/60 border-slate-800' : 'bg-slate-50 border-slate-200'"
+                             class="p-3 rounded-xl border space-y-2.5 text-xs">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] font-bold text-slate-400">各別專題專屬議題：</span>
+                                <div class="flex flex-wrap items-center gap-1">
+                                    <button v-for="sc in ['global', 'tw', 'etf', 'macro']" :key="sc"
+                                            @click="activeTopicInterestScope = sc" type="button"
+                                            :class="activeTopicInterestScope === sc
+                                                ? 'bg-sky-600 text-white border-sky-500 shadow-sm'
+                                                : (theme === 'dark' ? 'bg-slate-900 text-slate-300 border-slate-700 hover:bg-slate-800' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100')"
+                                            class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition flex items-center space-x-1">
+                                        <span>{{ MACRO_TOPIC_CONFIGS[sc]?.icon }}</span>
+                                        <span>{{ MACRO_TOPIC_CONFIGS[sc]?.name }}</span>
+                                        <span v-if="hasTopicInterestForScope(sc)" class="w-1.5 h-1.5 rounded-full" :class="activeTopicInterestScope === sc ? 'bg-white' : 'bg-sky-400'"></span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">{{ MACRO_TOPIC_CONFIGS[activeTopicInterestScope]?.name }}專屬爬文關鍵字：</label>
+                                    <input v-model="topicInterests[activeTopicInterestScope].keywords" type="text"
+                                           :placeholder="activeTopicInterestScope === 'global' ? '例：輝達GB200、台積電ADR、美股七巨頭' : (activeTopicInterestScope === 'tw' ? '例：CoWoS、光通訊CPO、重電、無人機' : (activeTopicInterestScope === 'etf' ? '例：00919平準金、主動式ETF、美債20年' : '例：新台幣匯率、日本央行、關稅政策'))"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">{{ MACRO_TOPIC_CONFIGS[activeTopicInterestScope]?.name }}專屬追蹤重點（選填）：</label>
+                                    <input v-model="topicInterests[activeTopicInterestScope].focusNotes" type="text"
+                                           placeholder="例：整理受惠/受衝擊標的與操作留意點"
+                                           :class="theme === 'dark' ? 'bg-slate-900 border-slate-700 text-slate-200' : 'bg-white border-slate-300 text-slate-800'"
+                                           class="w-full border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-sky-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-[10px] text-slate-400">💡 共用＋專屬關鍵字皆隨資料庫雲端同步，電腦填好手機同步直接套用。</span>
+                            <button @click="saveTopicInterests(false)" type="button"
+                                    class="bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold py-2 px-4 rounded-xl text-xs shadow-sm transition active:scale-95 flex items-center space-x-1.5 shrink-0">
+                                <i class="fa-solid fa-floppy-disk text-[11px]"></i>
+                                <span>儲存關注議題</span>
                             </button>
                         </div>
                     </div>
@@ -4220,6 +4396,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261204.03"></script>
+    <script src="app.js?v=2.20261204.04"></script>
 </body>
 </html>

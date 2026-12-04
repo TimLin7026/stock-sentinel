@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261204.03');
+        const appVersion = ref('v2.20261204.04');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -230,6 +230,47 @@ createApp({
         const hasPortfolioProfileConfigured = computed(() => {
             const p = portfolioProfile.value || {};
             return Boolean((p.monthlyBudget && p.monthlyBudget.trim()) || (p.targetReturnRule && p.targetReturnRule.trim()) || (p.customNotes && p.customNotes.trim()));
+        });
+
+        // 🔍 全域專題爬文關注議題設定 (支援「共用」＋「美股/台股/ETF/總經」各別專屬關鍵字與重點，隨 DB 雙向同步)
+        const TOPIC_INTEREST_SCOPES = ['common', 'global', 'tw', 'etf', 'macro'];
+        const normalizeTopicInterestsObj = (rawObj) => {
+            const base = {
+                common: { keywords: '', focusNotes: '' },
+                global: { keywords: '', focusNotes: '' },
+                tw: { keywords: '', focusNotes: '' },
+                etf: { keywords: '', focusNotes: '' },
+                macro: { keywords: '', focusNotes: '' },
+                updatedAt: 0
+            };
+            if (!rawObj || typeof rawObj !== 'object') return base;
+            TOPIC_INTEREST_SCOPES.forEach(sc => {
+                if (rawObj[sc] && typeof rawObj[sc] === 'object') {
+                    base[sc] = {
+                        keywords: String(rawObj[sc].keywords || ''),
+                        focusNotes: String(rawObj[sc].focusNotes || '')
+                    };
+                }
+            });
+            base.updatedAt = Number(rawObj.updatedAt) || 0;
+            return base;
+        };
+        const loadInitialTopicInterests = () => {
+            try {
+                const raw = localStorage.getItem('sentinel_topic_interests_json');
+                if (raw) return normalizeTopicInterestsObj(JSON.parse(raw));
+            } catch (e) {}
+            return normalizeTopicInterestsObj(null);
+        };
+        const topicInterests = ref(loadInitialTopicInterests());
+        const showInlineTopicInterests = ref(false);
+        const activeTopicInterestScope = ref('global');
+        const hasTopicInterestForScope = (scope) => {
+            const s = (topicInterests.value && topicInterests.value[scope]) || {};
+            return Boolean((s.keywords && s.keywords.trim()) || (s.focusNotes && s.focusNotes.trim()));
+        };
+        const hasTopicInterestsConfigured = computed(() => {
+            return TOPIC_INTEREST_SCOPES.some(sc => hasTopicInterestForScope(sc));
         });
 
         const formatTopicTime = (timeStr) => {
@@ -851,6 +892,42 @@ createApp({
                 db.run("INSERT OR REPLACE INTO db_meta (key, value) VALUES ('portfolio_profile_time', ?)", [String(ts)]);
             } catch (e) {
                 console.warn("寫入個人投資原則至 db_meta 警告:", e);
+            }
+        };
+
+        // ─── 🔍 全域專題關注議題 db_meta 純讀寫函式 ───
+        const readTopicInterestsFromDbPure = (db) => {
+            if (!db) return null;
+            try {
+                const rJson = db.exec("SELECT value FROM db_meta WHERE key = 'topic_interests_json'");
+                const rTime = db.exec("SELECT value FROM db_meta WHERE key = 'topic_interests_time'");
+                if (rJson.length > 0 && rJson[0].values && rJson[0].values[0]) {
+                    const parsed = normalizeTopicInterestsObj(JSON.parse(rJson[0].values[0][0] || '{}'));
+                    const tNum = (rTime.length > 0 && rTime[0].values && rTime[0].values[0]) ? (Number(rTime[0].values[0][0]) || 0) : parsed.updatedAt;
+                    parsed.updatedAt = tNum;
+                    return parsed;
+                }
+            } catch (e) {}
+            return null;
+        };
+
+        const writeTopicInterestsToDbPure = (db, interestsObj) => {
+            if (!db || !interestsObj) return;
+            try {
+                const cleanObj = normalizeTopicInterestsObj(interestsObj);
+                const ts = Number(cleanObj.updatedAt) || Date.now();
+                cleanObj.updatedAt = ts;
+                TOPIC_INTEREST_SCOPES.forEach(sc => {
+                    cleanObj[sc] = {
+                        keywords: cleanObj[sc].keywords.trim(),
+                        focusNotes: cleanObj[sc].focusNotes.trim()
+                    };
+                });
+                db.run("CREATE TABLE IF NOT EXISTS db_meta (key TEXT PRIMARY KEY, value TEXT)");
+                db.run("INSERT OR REPLACE INTO db_meta (key, value) VALUES ('topic_interests_json', ?)", [JSON.stringify(cleanObj)]);
+                db.run("INSERT OR REPLACE INTO db_meta (key, value) VALUES ('topic_interests_time', ?)", [String(ts)]);
+            } catch (e) {
+                console.warn("寫入全域專題關注議題至 db_meta 警告:", e);
             }
         };
 
@@ -4615,6 +4692,20 @@ createApp({
                     }
                 } catch (eProfDb) {}
 
+                // 0.06 從 SQLite db_meta 讀取全域專題關注議題 (時間戳較新者勝出)
+                try {
+                    const dbInt = readTopicInterestsFromDbPure(dbInstance);
+                    const localInt = topicInterests.value || normalizeTopicInterestsObj(null);
+                    const hasDbInt = dbInt && TOPIC_INTEREST_SCOPES.some(sc => dbInt[sc] && (dbInt[sc].keywords || dbInt[sc].focusNotes));
+                    const hasLocalInt = TOPIC_INTEREST_SCOPES.some(sc => localInt[sc] && (localInt[sc].keywords || localInt[sc].focusNotes));
+                    if (dbInt && (dbInt.updatedAt > (Number(localInt.updatedAt) || 0) || (!hasLocalInt && hasDbInt))) {
+                        topicInterests.value = normalizeTopicInterestsObj(dbInt);
+                        localStorage.setItem('sentinel_topic_interests_json', JSON.stringify(topicInterests.value));
+                    } else if (hasLocalInt && (Number(localInt.updatedAt) || 0) > (dbInt?.updatedAt || 0)) {
+                        writeTopicInterestsToDbPure(dbInstance, localInt);
+                    }
+                } catch (eIntDb) {}
+
                 // 0. 讀取 stock_dict (全台股代碼與名稱字典，2,400+ 檔)
                 try {
                     const dictRes = dbInstance.exec("SELECT stock_code, stock_name FROM stock_dict");
@@ -7332,6 +7423,7 @@ createApp({
                 try {
                     writeGeminiSettingsToDbPure(dbInstance, cleanKey, activeM, cleanGas);
                     writePortfolioProfileToDbPure(dbInstance, { ...portfolioProfile.value, updatedAt: Number(portfolioProfile.value.updatedAt) || Date.now() });
+                    writeTopicInterestsToDbPure(dbInstance, { ...topicInterests.value, updatedAt: Number(topicInterests.value.updatedAt) || Date.now() });
                     await saveDbToIndexedDb();
                     hasUnsyncedChanges.value = true;
                 } catch (eDb) {
@@ -7340,6 +7432,7 @@ createApp({
             }
             try {
                 localStorage.setItem('sentinel_portfolio_profile_json', JSON.stringify(portfolioProfile.value));
+                localStorage.setItem('sentinel_topic_interests_json', JSON.stringify(topicInterests.value));
             } catch (eLsProf) {}
 
             if (!quiet) showToast('✅ Gemini、GAS 與個人投資原則已儲存並綁定資料庫（支援跨設備同步）！', 3000);
@@ -7381,6 +7474,43 @@ createApp({
                 }
             }
             if (!quiet) showToast('✅ 個人投資原則已儲存！（已寫入資料庫，可隨雲端同步漫遊至手機/電腦）', 3000);
+        };
+
+        const applyTopicInterestsTemplate = () => {
+            const cur = normalizeTopicInterestsObj(topicInterests.value);
+            if (!cur.common.keywords.trim()) cur.common.keywords = 'AI伺服器、聯準會降息、地緣政治';
+            if (!cur.common.focusNotes.trim()) cur.common.focusNotes = '特別追蹤 AI 資本支出循環與利率轉折對股債資金流向的影響';
+            if (!cur.global.keywords.trim()) cur.global.keywords = '輝達GB200、台積電ADR、美股七巨頭';
+            if (!cur.tw.keywords.trim()) cur.tw.keywords = 'CoWoS、光通訊CPO、重電、無人機';
+            if (!cur.etf.keywords.trim()) cur.etf.keywords = '00919平準金、主動式ETF、長天期美債';
+            if (!cur.macro.keywords.trim()) cur.macro.keywords = '新台幣匯率、日本央行、關稅政策';
+            topicInterests.value = cur;
+            showToast('✨ 已帶入「共用＋四大專題」爬文範本，請依個人興趣增減關鍵字後儲存！', 3000);
+        };
+
+        const saveTopicInterests = async (quiet = false) => {
+            const cleanObj = normalizeTopicInterestsObj(topicInterests.value);
+            cleanObj.updatedAt = Date.now();
+            TOPIC_INTEREST_SCOPES.forEach(sc => {
+                cleanObj[sc] = {
+                    keywords: cleanObj[sc].keywords.trim(),
+                    focusNotes: cleanObj[sc].focusNotes.trim()
+                };
+            });
+            topicInterests.value = cleanObj;
+            try {
+                localStorage.setItem('sentinel_topic_interests_json', JSON.stringify(cleanObj));
+            } catch (e) {}
+            if (dbInstance) {
+                try {
+                    writeTopicInterestsToDbPure(dbInstance, cleanObj);
+                    await saveDbToIndexedDb();
+                    hasUnsyncedChanges.value = true;
+                } catch (eDb) {
+                    console.warn("儲存全域專題關注議題至 DB 警告:", eDb);
+                }
+            }
+            if (!quiet) showToast('✅ 關注議題已儲存！下次生成或批次派工將自動加入爬文分析（支援雲端同步）！', 3000);
         };
 
         const testGeminiConnection = async () => {
@@ -8568,7 +8698,69 @@ ${portfolioDataBlock}
             if (topicKey === 'portfolio') {
                 return buildPortfolioTopicPromptConfig();
             }
-            return INLINED_TOPIC_PROMPTS[topicKey] || INLINED_TOPIC_PROMPTS.global;
+            const baseCfg = INLINED_TOPIC_PROMPTS[topicKey] || INLINED_TOPIC_PROMPTS.global;
+            const interests = topicInterests.value || {};
+            const commonObj = interests.common || {};
+            const specificObj = interests[topicKey] || {};
+
+            const splitKeywords = (str) => String(str || '')
+                .split(/[,，、;\n]+/)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            // 專屬關鍵字優先 + 共用關鍵字合併去重 (上限 6 組避免 Google News RSS URL 過長失效)
+            const mergedKw = [];
+            const seenKw = new Set();
+            [...splitKeywords(specificObj.keywords), ...splitKeywords(commonObj.keywords)].forEach(kw => {
+                const norm = kw.toLowerCase();
+                if (!seenKw.has(norm)) {
+                    seenKw.add(norm);
+                    mergedKw.push(kw);
+                }
+            });
+            const extraKw = mergedKw.slice(0, 6);
+
+            let finalQuery = baseCfg.query || '';
+            if (extraKw.length > 0 && finalQuery) {
+                const extraQueryPart = extraKw.join(' OR ');
+                if (/\bwhen:\d+d\b/i.test(finalQuery)) {
+                    finalQuery = finalQuery.replace(/\s*(when:\d+d)\b/i, ` OR ${extraQueryPart} $1`);
+                } else {
+                    finalQuery = `${finalQuery} OR ${extraQueryPart}`;
+                }
+            }
+
+            const hasCommonNotes = Boolean((commonObj.keywords && commonObj.keywords.trim()) || (commonObj.focusNotes && commonObj.focusNotes.trim()));
+            const hasSpecificNotes = Boolean((specificObj.keywords && specificObj.keywords.trim()) || (specificObj.focusNotes && specificObj.focusNotes.trim()));
+
+            let finalPrompt = baseCfg.systemPrompt || '';
+            if (hasCommonNotes || hasSpecificNotes) {
+                const interestLines = [];
+                if (hasCommonNotes) {
+                    interestLines.push(`• 【全市場共用關注議題】關鍵字：${commonObj.keywords || '無'}｜追蹤重點：${commonObj.focusNotes || '全面追蹤最新動態與受惠/受衝擊標的'}`);
+                }
+                if (hasSpecificNotes) {
+                    const scopeName = (MACRO_TOPIC_CONFIGS[topicKey] && MACRO_TOPIC_CONFIGS[topicKey].name) || topicKey;
+                    interestLines.push(`• 【${scopeName}專屬關注議題】關鍵字：${specificObj.keywords || '無'}｜追蹤重點：${specificObj.focusNotes || '深度追蹤最新進展與台美股連動機會'}`);
+                }
+
+                const customInterestBlock = `\n\n【額外強制任務：🎯 使用者個人關注議題即時爬文追蹤】\n` +
+                    `系統已同步將以下個人感興趣關鍵字納入本次即時新聞檢索，請務必於「新聞與數據引證來源」之前，額外新增專屬區塊「### 🎯 個人關注議題即時爬文追蹤」，用白話整理最新新聞進展、具體受惠或風險標的，以及操作留意點：\n` +
+                    interestLines.join('\n') + '\n';
+
+                const newsAnchor = '### 📰 即時新聞與數據引證來源';
+                if (finalPrompt.includes(newsAnchor)) {
+                    finalPrompt = finalPrompt.replace(newsAnchor, customInterestBlock.trimStart() + '\n' + newsAnchor);
+                } else {
+                    finalPrompt = finalPrompt + customInterestBlock;
+                }
+            }
+
+            return {
+                name: baseCfg.name,
+                query: finalQuery,
+                systemPrompt: finalPrompt
+            };
         };
 
         const triggerGenerateTopic = async (topicKey, customModel = null) => {
@@ -12109,6 +12301,24 @@ ${portfolioDataBlock}
                     console.warn("合流個人投資原則警告:", eSyncProf);
                 }
 
+                // 0.27 合流全域專題關注議題 (db_meta.topic_interests_* - 時間戳最新者勝出，支援跨設備漫遊)
+                try {
+                    const lInt = readTopicInterestsFromDbPure(dbInstance);
+                    const cInt = readTopicInterestsFromDbPure(cloudDb);
+                    const mInt = topicInterests.value;
+                    const intCandidates = [mInt, lInt, cInt].filter(x => x && (x.updatedAt > 0 || TOPIC_INTEREST_SCOPES.some(sc => x[sc] && (x[sc].keywords || x[sc].focusNotes))));
+                    if (intCandidates.length > 0) {
+                        intCandidates.sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+                        const winInt = normalizeTopicInterestsObj(intCandidates[0]);
+                        topicInterests.value = winInt;
+                        localStorage.setItem('sentinel_topic_interests_json', JSON.stringify(winInt));
+                        writeTopicInterestsToDbPure(cloudDb, winInt);
+                        writeTopicInterestsToDbPure(dbInstance, winInt);
+                    }
+                } catch (eSyncInt) {
+                    console.warn("合流全域專題關注議題警告:", eSyncInt);
+                }
+
                 // 0.3 合流預設起始首頁 (db_meta.default_start_tab - 跨設備雙向對齊，時間最新優先)
                 try {
                     const lTab = readDefaultStartTabFromDbPure(dbInstance);
@@ -12838,6 +13048,13 @@ ${portfolioDataBlock}
             hasPortfolioProfileConfigured,
             applyPortfolioProfileTemplate,
             savePortfolioProfile,
+            topicInterests,
+            showInlineTopicInterests,
+            activeTopicInterestScope,
+            hasTopicInterestForScope,
+            hasTopicInterestsConfigured,
+            applyTopicInterestsTemplate,
+            saveTopicInterests,
             isGeneratingTopic,
             triggerGenerateTopic,
             formatTopicReportHtml,
