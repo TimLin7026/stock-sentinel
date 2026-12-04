@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261204.01');
+        const appVersion = ref('v2.20261204.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -1507,43 +1507,90 @@ createApp({
          * 規則：
          * 1. 必須有實質戰報內容 (非空白底稿)。
          * 2. 戰報日期 < 最新開市日 -> 必然過期 (跨日舊戰報)。
-         * 3. 戰報日期 > 最新開市日 -> 新鮮。
-         * 4. 戰報日期 === 最新開市日 (同日)：
-         *    - 若尚未同步今日最新盤後行情快照 -> 視為新鮮。
-         *    - 若已同步今日最新盤後行情快照：戰報產製時間必須 >= 當前快照就緒門檻 (14:45 / 16:35 / 20:35)，否則精準判定為過期！
+         * 🚦 全站統一三色戰報時效判定引擎 (computeReportFreshnessLevel)
+         * 回傳值：'red' (🔴 嚴重過期/無戰報) | 'yellow' (🟡 待補更新) | 'green' (🟢 完全最新)
+         * 規則（統一適用於個股與全域四大專題）：
+         * - 共同條件：當前台灣時間 (T_now) > 最新開市日 14:30 (T_close)
+         *   1-1. 無戰報 或 戰報時間 < 最新開市日 14:30 -> 'red' (🔴)
+         *   1-2. 最新開市日 14:30 <= 戰報時間 < 雲端大腦數據時間 -> 'yellow' (🟡)
+         *   1-3. 戰報時間 >= 雲端大腦數據時間 -> 'green' (🟢)
          */
-        const computeReportFreshness = (rawReportTime, hasActualReport, marketTradingDay8 = '', thresholdTime6 = '', isMarketDataSynced = true) => {
-            if (!hasActualReport || !rawReportTime) return false;
+        const getTaiwanNowDigits14 = () => {
+            const now = new Date();
+            const twMs = now.getTime() + (now.getTimezoneOffset() * 60000) + (8 * 3600000);
+            const tw = new Date(twMs);
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${tw.getFullYear()}${pad(tw.getMonth() + 1)}${pad(tw.getDate())}${pad(tw.getHours())}${pad(tw.getMinutes())}${pad(tw.getSeconds())}`;
+        };
+
+        const computeReportFreshnessLevel = (rawReportTime, hasActualReport, marketTradingDay8 = '') => {
+            if (!hasActualReport || !rawReportTime) return 'red';
             const digits = String(rawReportTime).replace(/\D/g, '');
-            if (!digits || digits.length < 8) return false;
+            if (!digits || digits.length < 8) return 'red';
             const reportDigits14 = digits.padEnd(14, '0').slice(0, 14);
             const reportDate8 = reportDigits14.slice(0, 8);
 
-            // 取得最後有效開市日 (8碼 YYYYMMDD)
-            const mDay = String(marketTradingDay8 || (marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').replace(/\D/g, '').slice(0, 8);
+            // 取得最新有效開市日 (8碼 YYYYMMDD)
+            let mDay = String(marketTradingDay8 || (marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').replace(/\D/g, '').slice(0, 8);
 
             // 取得大腦最後產出時間基準 (如 2026-12-03 14:48:18 -> 20261203144818)
             const brainStr = String((marketSyncMeta.value && marketSyncMeta.value.cloudGeneratedAt) || '').trim();
             let brainDigits14 = brainStr.replace(/\D/g, '').padEnd(14, '0').slice(0, 14);
 
+            if (!mDay && brainDigits14.length >= 8) {
+                mDay = brainDigits14.slice(0, 8);
+            }
+            if (!mDay) mDay = '20261029';
+
             // 若尚未取得大腦產出時間，以市場開市日 20:45:00 作為基準
             if (!brainDigits14 || brainDigits14.length < 14) {
-                brainDigits14 = (mDay || '20261029') + '204500';
+                brainDigits14 = mDay + '204500';
             }
 
             // 🛡️ 休市日 / 事後補跑雙保險防護：
             // 若大腦 run_time 的日期大於實際最新開市日 (例如週末或休市日手動重跑，行情仍屬上一個開市日 mDay)
-            // 1. 凡在最後開市日之後產出 (reportDate8 > mDay，如週末產出) 的戰報一律視為最新
-            // 2. 最後開市日當日產出者，基準上限錨定於最後開市日最終排程門檻 (mDay + '211500')，杜絕休市日誤判過期
             const brainDate8 = brainDigits14.slice(0, 8);
             if (mDay && brainDate8 > mDay) {
-                if (reportDate8 > mDay) return true;
+                if (reportDate8 > mDay) return 'green';
                 brainDigits14 = mDay + '211500';
             }
 
-            // 戰報時戳 < 大腦最後產出時戳 -> 戰報較舊 = 過期 (false)
-            // 戰報時戳 >= 大腦最後產出時戳 -> 戰報較新 = 最新 (true)
-            return reportDigits14 >= brainDigits14;
+            // 1-3: 戰報時間 >= 雲端大腦數據時間 -> 🟢 綠燈 (最新)
+            if (reportDigits14 >= brainDigits14) {
+                return 'green';
+            }
+
+            const closeCutoff14 = mDay + '143000';
+            const nowDigits14 = getTaiwanNowDigits14();
+
+            // 共同條件：當前系統時間 > 最新開市日的 14:30
+            if (nowDigits14 > closeCutoff14) {
+                // 1-1: 戰報日期 < 最新開市日的 14:30 -> 🔴 紅燈
+                if (reportDigits14 < closeCutoff14) {
+                    return 'red';
+                }
+                // 1-2: 最新開市日的 14:30 <= 戰報日期 < 雲端大腦數據時間 -> 🟡 黃燈
+                return 'yellow';
+            }
+
+            return reportDigits14 < closeCutoff14 ? 'yellow' : 'green';
+        };
+
+        const computeReportFreshness = (rawReportTime, hasActualReport, marketTradingDay8 = '', thresholdTime6 = '', isMarketDataSynced = true) => {
+            return computeReportFreshnessLevel(rawReportTime, hasActualReport, marketTradingDay8) === 'green';
+        };
+
+        const getStockFreshnessLevel = (stk) => {
+            if (!stk) return 'red';
+            if (stk.freshnessLevel) return stk.freshnessLevel;
+            const hasRep = Boolean(
+                (stk.summaryText && stk.summaryText !== '暫無策略總結，請於 PC 端進行全量掃描分析。') ||
+                (stk.fullStrategyContent && String(stk.fullStrategyContent).trim()) ||
+                (stk.buyPriceTarget && stk.buyPriceTarget !== '---') ||
+                (stk.sellPriceTarget && stk.sellPriceTarget !== '---')
+            );
+            const rawTime = stk.reportRawTime || (stk.reportDate !== '最新' && stk.reportDate !== '---' ? stk.reportDate : '');
+            return computeReportFreshnessLevel(rawTime, hasRep);
         };
 
         // 🌟 核心戰略引擎：根據「OSC縮」與「RSI12」青紅燈轉折，自動標記特別關注 (轉紅 ➔ 買, 轉綠 ➔ 賣)
@@ -1663,7 +1710,9 @@ createApp({
                         );
                         if (snapDigits.length === 8) {
                             const rawTime = s.reportRawTime || s.reportDate;
-                            s.isReportFresh = computeReportFreshness(rawTime, hasActualRep, snapDigits, snapThresholdTime, true);
+                            const fLevel = computeReportFreshnessLevel(rawTime, hasActualRep, snapDigits);
+                            s.reportFreshnessLevel = fLevel;
+                            s.isReportFresh = (fLevel === 'green');
                         }
                     }
 
@@ -5010,14 +5059,13 @@ createApp({
 
                             const isPriceFresh = Boolean(pDigits && pDigits === latestMarketTradingDay);
 
-                            // 🎯 智能時效過期判定 (調用統一全域判定引擎 computeReportFreshness)：
-                            const isReportFresh = computeReportFreshness(
+                            // 🎯 智能三色時效判定 (調用統一全域判定引擎 computeReportFreshnessLevel)：
+                            const reportFreshnessLevel = computeReportFreshnessLevel(
                                 sInfo.recordTime || '',
                                 hasActualReport,
-                                latestMarketTradingDay,
-                                currentSnapThresholdTime,
-                                isSnapLatestMarket
+                                latestMarketTradingDay
                             );
+                            const isReportFresh = (reportFreshnessLevel === 'green');
 
                             const isIndicatorFresh = Boolean(hmDigits && pDigits && hmDigits === pDigits);
                             const isStrategyFresh = Boolean(hmDigits && hmDigits === latestMarketTradingDay);
@@ -5086,6 +5134,7 @@ createApp({
                                 latestDate,
                                 isPriceFresh,
                                 isReportFresh,
+                                reportFreshnessLevel,
                                 isIndicatorFresh,
                                 isStrategyFresh,
                                 priceDate,
@@ -6552,13 +6601,16 @@ createApp({
             });
         };
 
-        // ─── 🎯 全域專題時效判定：100% 統一使用與個股相同的全域引擎 computeReportFreshness ───
-        // 規則與個股完全一致：戰報產出時間 >= 大腦最後產出時間 (cloudGeneratedAt) 才視為最新，否則為過期
-        const isTopicReportFresh = (topicKey) => {
+        // ─── 🚦 全域專題三色時效判定：100% 統一使用與個股相同的 computeReportFreshnessLevel ───
+        const getTopicFreshnessLevel = (topicKey) => {
             const tk = topicKey || macroSubTab.value || 'global';
             const rep = topicReports.value[tk];
-            if (!rep || !rep.content) return false;
-            return computeReportFreshness(rep.time || '', true);
+            if (!rep || !rep.content) return 'red';
+            return computeReportFreshnessLevel(rep.time || '', true);
+        };
+
+        const isTopicReportFresh = (topicKey) => {
+            return getTopicFreshnessLevel(topicKey) === 'green';
         };
 
         // ─── 格式化專題戰報顯示日期時間 (標準 YYYY/MM/DD HH:mm，對齊個股短評規格) ───
@@ -7034,6 +7086,8 @@ createApp({
         };
         const batchFilterBroker = ref('全部');
         const batchFilterCategory = ref('全部');
+        const showBatchAdvancedFilter = ref(false);
+        const hasActiveBatchAdvancedFilter = computed(() => batchFilterBroker.value !== '全部' || batchFilterCategory.value !== '全部');
         const selectedBatchStocks = ref([]);
         const isDispatchingBatch = ref(false);
         const cloudBatchStatus = ref(null);
@@ -8508,9 +8562,11 @@ createApp({
             }
         };
 
-        // ─── ⚡ 富貴戰報雲端批次派工模組 (GAS 離線背景執行) ───
+        // ─── ⚡ 富貴戰報雲端批次派工模組 (GAS 離線背景執行 + 三色紅綠燈分級篩選) ───
         const filteredBatchCandidateStocks = computed(() => {
             const rawList = stockList.value || [];
+            // 觸發與大腦時間同步響應
+            const _brainDep = marketSyncMeta.value && marketSyncMeta.value.cloudGeneratedAt;
             // 以 uid: code_broker 彙整 (股票代號 + 證券商)
             const itemMap = new Map();
             rawList.forEach(s => {
@@ -8519,6 +8575,7 @@ createApp({
                 const bk = s.broker || '關注';
                 const uid = `${c}_${bk}`;
                 if (!itemMap.has(uid)) {
+                    const level = getStockFreshnessLevel(s);
                     itemMap.set(uid, {
                         uid: uid,
                         code: c,
@@ -8527,8 +8584,9 @@ createApp({
                         shares: Number(s.shares) || 0,
                         costPrice: Number(s.costPrice) || 0,
                         focusStatus: s.focusStatus || '否',
-                        isReportFresh: Boolean(s.isReportFresh),
-                        isReportExpired: !s.isReportFresh,
+                        freshnessLevel: level,
+                        isReportFresh: level === 'green',
+                        isReportExpired: level !== 'green',
                         lastReportDate: s.reportDate !== '最新' && s.reportDate !== '---' ? s.reportDate : ''
                     });
                 } else {
@@ -8541,7 +8599,7 @@ createApp({
 
             let candidates = Array.from(itemMap.values());
 
-            // 1. 證券商過濾
+            // 1. 證券商過濾 (收合於進階篩選)
             if (batchFilterBroker.value !== '全部') {
                 candidates = candidates.filter(s => s.broker === batchFilterBroker.value);
             }
@@ -8553,30 +8611,62 @@ createApp({
                 candidates = candidates.filter(s => s.focusStatus === '買' || s.focusStatus === '賣' || s.focusStatus === '是');
             }
 
-            // 排序：過期者優先，同類依代號由小到大、再依券商
+            // 排序：🔴 紅燈最優先 (0) ➔ 🟡 黃燈次之 (1) ➔ 🟢 綠燈最後 (2)，同色依代號與券商
+            const rankMap = { red: 0, yellow: 1, green: 2 };
             return candidates.sort((a, b) => {
-                if (a.isReportExpired !== b.isReportExpired) {
-                    return a.isReportExpired ? -1 : 1;
-                }
+                const rA = rankMap[a.freshnessLevel] ?? 0;
+                const rB = rankMap[b.freshnessLevel] ?? 0;
+                if (rA !== rB) return rA - rB;
                 const codeComp = a.code.localeCompare(b.code);
                 if (codeComp !== 0) return codeComp;
                 return a.broker.localeCompare(b.broker);
             });
         });
 
-        // 僅勾選過期 (預設：個股 ＋ 全域專題雙重連動)
-        const selectBatchOnlyExpired = () => {
-            const expiredUids = filteredBatchCandidateStocks.value
-                .filter(s => s.isReportExpired)
-                .map(s => s.uid);
-            selectedBatchStocks.value = [...expiredUids];
+        // 🚦 紅 / 黃 / 過期即時統計數 (供快捷按鈕顯示徽章數量)
+        const batchFreshnessCounts = computed(() => {
+            const list = filteredBatchCandidateStocks.value || [];
+            let redStocks = 0;
+            let yellowStocks = 0;
+            list.forEach(s => {
+                if (s.freshnessLevel === 'red') redStocks++;
+                else if (s.freshnessLevel === 'yellow') yellowStocks++;
+            });
+            let redTopics = 0;
+            let yellowTopics = 0;
+            batchTopicOptions.forEach(t => {
+                const lv = getTopicFreshnessLevel(t.key);
+                if (lv === 'red') redTopics++;
+                else if (lv === 'yellow') yellowTopics++;
+            });
+            return {
+                redStocks,
+                yellowStocks,
+                expiredStocks: redStocks + yellowStocks,
+                redTopics,
+                yellowTopics,
+                redTotal: redStocks + redTopics,
+                yellowTotal: yellowStocks + yellowTopics
+            };
+        });
 
-            // 🌐 全域四大專題同步勾選過期項
-            const expiredTopics = batchTopicOptions
-                .filter(t => !isTopicReportFresh(t.key))
-                .map(t => t.key);
-            selectedBatchTopics.value = [...expiredTopics];
+        // 🚦 依燈號快速勾選 (mode: 'red' 僅紅燈 [預設] | 'yellow' 僅黃燈 | 'expired' 紅+黃全過期)
+        const selectBatchByLevel = (mode = 'red') => {
+            const list = filteredBatchCandidateStocks.value || [];
+            if (mode === 'red') {
+                selectedBatchStocks.value = list.filter(s => s.freshnessLevel === 'red').map(s => s.uid);
+                selectedBatchTopics.value = batchTopicOptions.filter(t => getTopicFreshnessLevel(t.key) === 'red').map(t => t.key);
+            } else if (mode === 'yellow') {
+                selectedBatchStocks.value = list.filter(s => s.freshnessLevel === 'yellow').map(s => s.uid);
+                selectedBatchTopics.value = batchTopicOptions.filter(t => getTopicFreshnessLevel(t.key) === 'yellow').map(t => t.key);
+            } else {
+                selectedBatchStocks.value = list.filter(s => s.freshnessLevel !== 'green').map(s => s.uid);
+                selectedBatchTopics.value = batchTopicOptions.filter(t => getTopicFreshnessLevel(t.key) !== 'green').map(t => t.key);
+            }
         };
+
+        // 相容保留：勾選紅+黃全部過期
+        const selectBatchOnlyExpired = () => selectBatchByLevel('expired');
 
         // 全選 (個股 ＋ 全域專題)
         const selectAllBatchStocks = () => {
@@ -8776,21 +8866,22 @@ createApp({
 
             batchFilterBroker.value = '全部';
             batchFilterCategory.value = '全部';
+            showBatchAdvancedFilter.value = false;
 
-            // 🧹 清除歷史殘留之舊派工名單，確保 100% 以當前資料時間判定過期勾選 (所見即所選，絕不漏勾)
+            // 🧹 清除歷史殘留之舊派工名單
             try {
                 localStorage.removeItem('sentinel_last_dispatched_codes');
             } catch (eClearOld) {}
 
-            // 🎯 統一以當前資料時間判定：凡是過期個股與過期全域專題一律預設勾選
-            selectBatchOnlyExpired();
+            // 🚦 預設只自動勾選「🔴 紅燈」(缺最新開市日 14:30 盤後或無戰報的最急迫標的)
+            selectBatchByLevel('red');
 
             // 🌐 打開彈窗時即時靜默刷新雲端全域專題戰報，確保時效徽章與時間 100% 同步
             if (typeof fetchCloudTopicReports === 'function') {
                 fetchCloudTopicReports(true).then(() => {
-                    // 雲端最新專題拉回後，重新精確校準專題勾選狀態：最新的一律不勾、過期的自動勾選
+                    // 雲端最新專題拉回後，重新精確校準專題預設勾選：僅自動勾選 🔴 紅燈項
                     selectedBatchTopics.value = batchTopicOptions
-                        .filter(t => !isTopicReportFresh(t.key))
+                        .filter(t => getTopicFreshnessLevel(t.key) === 'red')
                         .map(t => t.key);
                 }).catch(() => {});
             }
@@ -12444,6 +12535,12 @@ createApp({
             toggleBatchModalOrientation,
             batchFilterBroker,
             batchFilterCategory,
+            showBatchAdvancedFilter,
+            hasActiveBatchAdvancedFilter,
+            batchFreshnessCounts,
+            selectBatchByLevel,
+            getStockFreshnessLevel,
+            getTopicFreshnessLevel,
             selectedBatchStocks,
             isDispatchingBatch,
             cloudBatchStatus,
