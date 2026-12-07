@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261207.06');
+        const appVersion = ref('v2.20261207.07');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -4040,15 +4040,33 @@ createApp({
             if (!stratDict || typeof stratDict !== 'object') return defaultFeatures.value;
             const features = [];
 
-            // 1. 🎯 波段 4 核心信號組合特徵 (近 20 日 K 線，置頂第 1 順位；優先採用雲端大腦快照，若無或為舊版寬鬆快照則即時從歷史 K 線依嚴格版重算)
+            // 1. 🎯 波段 4 核心信號組合特徵 (近 20 日 K 線，置頂第 1 順位；優先採用雲端大腦快照，若無或為舊版寬鬆快照則即時依嚴格版重算)
             let swing4Obj = (stratDict.swing_4sig_20d && typeof stratDict.swing_4sig_20d === 'object') ? stratDict.swing_4sig_20d : null;
             const isLegacyGapSnap = !!(swing4Obj && typeof swing4Obj.desc === 'string' && swing4Obj.desc.includes('向上跳空'));
+            let recalcedFromHist = false;
             if ((!swing4Obj || isLegacyGapSnap) && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
                 const rawCode = String(code).trim();
                 const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
                 if (histRows && histRows.length >= 2) {
                     swing4Obj = compute20DaySwingSignalFromRows(histRows);
+                    recalcedFromHist = true;
                 }
+            }
+            // 若開機時 stockHistoryCache 尚未載入，直接將舊快照 desc 中的「向上跳空」剔除並重算命中數與燈號
+            if (isLegacyGapSnap && !recalcedFromHist && swing4Obj) {
+                const m = String(swing4Obj.desc).match(/項：([^)）]+)/);
+                const kept = m ? m[1].split('、').map(x => x.trim()).filter(x => x && x !== '向上跳空') : [];
+                const cnt = kept.length;
+                let newEmoji = '⚪';
+                let newDesc = '尚未共振 (0/4 項：近20日無漲停/跳空/4連陽/持續倍量)';
+                if (cnt >= 3) {
+                    newEmoji = '🔴';
+                    newDesc = `強勢共振 (命中 ${cnt}/4 項：${kept.join('、')})`;
+                } else if (cnt >= 1) {
+                    newEmoji = '🟡';
+                    newDesc = `局部表態 (命中 ${cnt}/4 項：${kept.join('、')})`;
+                }
+                swing4Obj = { ...swing4Obj, emoji: newEmoji, hit_count: cnt, desc: newDesc };
             }
             if (swing4Obj && swing4Obj.desc) {
                 features.push({
