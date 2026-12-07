@@ -1053,8 +1053,8 @@ def compute_20d_swing_signals(df_target):
     hit_labels = []
     if limit_up_cnt >= 1:
         hit_labels.append("漲停")
-    if gap_cnt >= 1:
-        hit_labels.append("跳空未補" if unfilled_gap_cnt > 0 else "向上跳空")
+    if unfilled_gap_cnt > 0:
+        hit_labels.append("跳空未補")
     if max_yang >= 4:
         hit_labels.append(f"{max_yang}連陽")
     if double_vol_cnt >= 2 or (double_vol_cnt >= 1 and max_consec_15x >= 2):

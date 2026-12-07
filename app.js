@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261207.04');
+        const appVersion = ref('v2.20261207.05');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -3998,7 +3998,7 @@ createApp({
 
             const hitLabels = [];
             if (limitUpCnt >= 1) hitLabels.push('漲停');
-            if (gapCnt >= 1) hitLabels.push(unfilledGapCnt > 0 ? '跳空未補' : '向上跳空');
+            if (unfilledGapCnt > 0) hitLabels.push('跳空未補');
             if (maxYang >= 4) hitLabels.push(`${maxYang}連陽`);
             if (doubleVolCnt >= 2 || (doubleVolCnt >= 1 && maxConsec15x >= 2)) hitLabels.push('持續倍量');
 
@@ -4295,7 +4295,7 @@ createApp({
                 if (seg.startsWith('漲停:')) {
                     active = !seg.startsWith('漲停:0次');
                 } else if (seg.startsWith('跳空:')) {
-                    active = !seg.startsWith('跳空:無');
+                    active = seg.includes('未補');
                 } else if (seg.startsWith('連陽:')) {
                     const m = seg.match(/(\d+)\s*天/);
                     active = m ? parseInt(m[1], 10) >= 4 : false;
