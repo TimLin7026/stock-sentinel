@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261207.03');
+        const appVersion = ref('v2.20261207.04');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -3889,6 +3889,12 @@ createApp({
             });
         };
         const defaultFeatures = ref([
+            {
+                name: '波段4信號(20日)',
+                desc: '尚未共振 (0/4 項：近20日無漲停/跳空/4連陽/持續倍量)',
+                emoji: '⚪',
+                subLines: ['漲停:0次 │ 跳空:無 │ 連陽:最大0天 │ 倍量:0天']
+            },
             { name: '均線趨勢', desc: '多頭排列 (MA5 > MA10 > MA20)', emoji: '🔴' },
             { name: '布林通道', desc: '布林突破 (壓縮蓄勢)', emoji: '🔴' },
             { name: '價量關係', desc: '價漲量縮 (量價背離/換手)', emoji: '🟡' },
@@ -3899,12 +3905,6 @@ createApp({
             { name: '籌碼吸籌比(5日)', desc: '法人加速出貨 🚨 (-62.2%)', emoji: '🟢' },
             { name: '法人買超加速度', desc: '買賣超力道平穩', emoji: '⚪' },
             { name: 'K線型態', desc: '無明顯型態', emoji: '⚪' },
-            {
-                name: '波段4信號(20日)',
-                desc: '尚未共振 (0/4 項：近20日無漲停/跳空/4連陽/持續倍量)',
-                emoji: '⚪',
-                subLines: ['漲停:0次 │ 跳空:無 │ 連陽:最大0天 │ 倍量:0天']
-            },
             { 
                 name: 'RSI12搶反彈與預估', 
                 desc: '', 
@@ -4040,7 +4040,25 @@ createApp({
             if (!stratDict || typeof stratDict !== 'object') return defaultFeatures.value;
             const features = [];
 
-            // 1. 均線趨勢 (多頭: 🔴, 空頭: 🟢, 整理/糾結: ⚪)
+            // 1. 🎯 波段 4 核心信號組合特徵 (近 20 日 K 線，置頂第 1 順位；優先採用雲端大腦快照，若無則即時從歷史 K 線補算)
+            let swing4Obj = (stratDict.swing_4sig_20d && typeof stratDict.swing_4sig_20d === 'object') ? stratDict.swing_4sig_20d : null;
+            if (!swing4Obj && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
+                const rawCode = String(code).trim();
+                const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
+                if (histRows && histRows.length >= 2) {
+                    swing4Obj = compute20DaySwingSignalFromRows(histRows);
+                }
+            }
+            if (swing4Obj && swing4Obj.desc) {
+                features.push({
+                    name: '波段4信號(20日)',
+                    desc: swing4Obj.desc,
+                    emoji: swing4Obj.emoji || '⚪',
+                    subLines: swing4Obj.sub ? [swing4Obj.sub] : []
+                });
+            }
+
+            // 1.5 均線趨勢 (多頭: 🔴, 空頭: 🟢, 整理/糾結: ⚪)
             const ma = String(stratDict.ma_align || '');
             let maEmoji = '⚪';
             if (ma.includes('多頭')) maEmoji = '🔴';
@@ -4224,24 +4242,6 @@ createApp({
                         emoji: clvEmoji
                     });
                 }
-            }
-
-            // 13.5 🎯 波段 4 核心信號組合特徵 (近 20 日 K 線，優先採用雲端大腦快照，若無則即時從歷史 K 線補算)
-            let swing4Obj = (stratDict.swing_4sig_20d && typeof stratDict.swing_4sig_20d === 'object') ? stratDict.swing_4sig_20d : null;
-            if (!swing4Obj && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
-                const rawCode = String(code).trim();
-                const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
-                if (histRows && histRows.length >= 2) {
-                    swing4Obj = compute20DaySwingSignalFromRows(histRows);
-                }
-            }
-            if (swing4Obj && swing4Obj.desc) {
-                features.push({
-                    name: '波段4信號(20日)',
-                    desc: swing4Obj.desc,
-                    emoji: swing4Obj.emoji || '⚪',
-                    subLines: swing4Obj.sub ? [swing4Obj.sub] : []
-                });
             }
 
             // 14. 🎯 RSI12搶反彈與預估 (100% 完全對齊地端截圖與規則，直接採用真實計算之 rsi_info)
@@ -11440,6 +11440,7 @@ ${portfolioDataBlock}
 
                 const lines = [
                     `🎯 策略特徵指標 (最新交易日)：`,
+                    `- ${swing4.emoji} 波段4信號(20日)：${swing4.desc}（${swing4.sub}）`,
                     `- ${ma_emoji} 均線趨勢：${ma_align}`,
                     `- ${bb_emoji} 布林通道：${bb_desc}`,
                     `- ${pv_emoji} 價量關係：${pv_desc}`,
@@ -11452,8 +11453,7 @@ ${portfolioDataBlock}
                     `- ${kp_prefix_emoji} K線型態：${kp_clean || '無明顯型態'}`,
                     `- ${bias_cost_emoji} 成本乖離率：均價 $${vwap_latest.toFixed(2)} (乖離率 ${bias_cost_sign}${bias_cost_latest.toFixed(2)}%，${bias_cost_comment})`,
                     `- ${pivot_emoji} 多空平衡點：樞紐價 $${pivot_latest.toFixed(2)} (${pivot_comment})`,
-                    `- ${clv_emoji} 資金動能：動能係數 ${clv_sign_latest}${clv_rounded_latest.toFixed(2)} (${clv_comment})`,
-                    `- ${swing4.emoji} 波段4信號(20日)：${swing4.desc}（${swing4.sub}）`
+                    `- ${clv_emoji} 資金動能：動能係數 ${clv_sign_latest}${clv_rounded_latest.toFixed(2)} (${clv_comment})`
                 ];
                 if (rsi_line) lines.push(rsi_line);
                 const exDiv = exDividendsMap.value && (exDividendsMap.value[sc] || exDividendsMap.value[stock.code]);
