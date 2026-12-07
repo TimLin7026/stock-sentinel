@@ -140,6 +140,18 @@
             border-left-color: #38bdf8;
             background: rgba(56, 189, 248, 0.08);
         }
+        /* 戰報內文容器防橫向溢出與長網址自動折行 */
+        .report-markdown-body {
+            max-width: 100%;
+            overflow-x: hidden;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+        }
+        .report-markdown-body a {
+            overflow-wrap: anywhere;
+            word-break: break-all;
+        }
+
         .report-markdown-body h1, .report-markdown-body h2 { font-size: 0.875rem; }
         .report-markdown-body h3, .report-markdown-body h4 { font-size: 0.8125rem; }
 
@@ -364,7 +376,7 @@
         </transition>
 
         <!-- 內容主體區 -->
-        <main :class="theme === 'dark' ? 'bg-[#0b0f19]' : 'bg-slate-50'" class="flex-1 p-3.5 space-y-3.5 overflow-y-auto no-scrollbar transition-colors">
+        <main :class="theme === 'dark' ? 'bg-[#0b0f19]' : 'bg-slate-50'" class="flex-1 w-full max-w-full min-w-0 p-3.5 space-y-3.5 overflow-y-auto overflow-x-hidden no-scrollbar transition-colors">
 
             <!-- ========================================== -->
             <!-- 🔒 專屬戰情中樞・Google 帳號綁定安全閘門 (未登入時全屏引導) -->
@@ -429,45 +441,45 @@
             <!-- ========================================== -->
             <!-- 0️⃣ 🧭 模組零：全域大勢 (操盤導航站) -->
             <!-- ========================================== -->
-            <section v-if="isAppUnlocked && currentTab === 'macro'" class="space-y-4">
+            <section v-if="isAppUnlocked && currentTab === 'macro'" class="space-y-4 w-full max-w-full min-w-0 overflow-x-hidden">
 
 
-                <!-- 頂部 6 大專題導航列 (手機窄屏單列緊湊自適應，100% 完整不截斷) -->
+                <!-- 頂部 6 大專題導航列 (比照資產總覽：單排膠囊列 overflow-x-auto，手機端內部橫滑絕不撐寬整頁，電腦端自動均分) -->
                 <div :class="theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'" 
-                     class="flex items-center justify-between gap-1 p-1.5 rounded-2xl border text-[11px] sm:text-xs font-semibold">
+                     class="flex items-center gap-1 p-1.5 rounded-2xl border overflow-x-auto no-scrollbar w-full max-w-full text-[11px] sm:text-xs font-semibold">
                     <button @click="setMacroSubTab('global')"
                             :class="macroSubTab === 'global' ? 'bg-indigo-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
+                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
                         <span>🌐</span>
                         <span>美股</span>
                     </button>
                     <button @click="setMacroSubTab('tw')"
                             :class="macroSubTab === 'tw' ? 'bg-emerald-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
+                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
                         <span>🇹🇼</span>
                         <span>台股</span>
                     </button>
                     <button @click="setMacroSubTab('etf')"
                             :class="macroSubTab === 'etf' ? 'bg-sky-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
+                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
                         <span>📈</span>
                         <span>ETF</span>
                     </button>
                     <button @click="setMacroSubTab('macro')"
                             :class="macroSubTab === 'macro' ? 'bg-amber-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
+                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
                         <span>🏦</span>
                         <span>總經</span>
                     </button>
                     <button @click="setMacroSubTab('portfolio')"
                             :class="macroSubTab === 'portfolio' ? 'bg-violet-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
+                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
                         <span>💼</span>
                         <span>持股</span>
                     </button>
                     <button @click="setMacroSubTab('signova')"
                             :class="macroSubTab === 'signova' ? (theme === 'dark' ? 'bg-slate-700 text-white shadow' : 'bg-slate-800 text-white shadow') : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="flex-1 py-1.5 px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-0.5 sm:space-x-1">
+                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
                         <span>🧭</span>
                         <span>友站</span>
                     </button>
@@ -4396,6 +4408,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261204.04"></script>
+    <script src="app.js?v=2.20261207.01"></script>
 </body>
 </html>
