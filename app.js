@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261207.02');
+        const appVersion = ref('v2.20261207.03');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -4284,6 +4284,28 @@ createApp({
                 return true;
             }
             return false;
+        };
+
+        // 解析「波段4信號(20日)」子行明細並判定各項目是否命中，供前端分段著色
+        const getSwingSubSegments = (sub, desc = '') => {
+            if (!sub) return [];
+            const parts = String(sub).split(' │ ');
+            return parts.map(seg => {
+                let active = false;
+                if (seg.startsWith('漲停:')) {
+                    active = !seg.startsWith('漲停:0次');
+                } else if (seg.startsWith('跳空:')) {
+                    active = !seg.startsWith('跳空:無');
+                } else if (seg.startsWith('連陽:')) {
+                    const m = seg.match(/(\d+)\s*天/);
+                    active = m ? parseInt(m[1], 10) >= 4 : false;
+                } else if (seg.startsWith('倍量:')) {
+                    const m = seg.match(/倍量:(\d+)\s*天/);
+                    const d = m ? parseInt(m[1], 10) : 0;
+                    active = d >= 2 || (d >= 1 && String(desc || '').includes('持續倍量'));
+                }
+                return { text: seg, active };
+            });
         };
 
         // ─── 核心：持股成本與股數滾算引擎 (標準移動加權平均法，修復賣出時未扣成本之 Bug) ───
@@ -13440,7 +13462,8 @@ ${portfolioDataBlock}
             hedgedSearchKeyword,
             filteredHedgedRecords,
             scrollToHedgedSummary,
-            isRsiSubLineActive
+            isRsiSubLineActive,
+            getSwingSubSegments
         };
     }
 }).mount('#app');

@@ -1436,10 +1436,19 @@
                                                 <b :class="theme === 'dark' ? 'text-slate-200' : 'text-slate-900'">{{ feat.name }}：</b>{{ feat.desc }}
                                                 <div v-if="feat.subLines && feat.subLines.length" class="pl-3 text-[10px] space-y-0.5 mt-0.5 font-mono">
                                                     <div v-for="sub in feat.subLines" :key="sub"
-                                                         :class="isRsiSubLineActive(sub) 
-                                                            ? (theme === 'dark' ? 'text-slate-200 font-medium' : 'text-slate-800 font-medium') 
-                                                            : (theme === 'dark' ? 'text-slate-500' : 'text-slate-400')">
-                                                        ↳ {{ sub }}
+                                                         :class="feat.name === '波段4信號(20日)'
+                                                            ? (theme === 'dark' ? 'text-slate-500' : 'text-slate-400')
+                                                            : (isRsiSubLineActive(sub)
+                                                                ? (theme === 'dark' ? 'text-slate-200 font-medium' : 'text-slate-800 font-medium')
+                                                                : (theme === 'dark' ? 'text-slate-500' : 'text-slate-400'))">
+                                                        ↳
+                                                        <template v-if="feat.name === '波段4信號(20日)'">
+                                                            <template v-for="(seg, idx) in getSwingSubSegments(sub, feat.desc)" :key="idx">
+                                                                <span v-if="idx > 0" :class="theme === 'dark' ? 'text-slate-600' : 'text-slate-300'"> │ </span>
+                                                                <span :class="seg.active ? (theme === 'dark' ? 'text-slate-100' : 'text-slate-900') : (theme === 'dark' ? 'text-slate-500' : 'text-slate-400')">{{ seg.text }}</span>
+                                                            </template>
+                                                        </template>
+                                                        <template v-else>{{ sub }}</template>
                                                     </div>
                                                 </div>
                                             </div>
@@ -4408,6 +4417,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261207.02"></script>
+    <script src="app.js?v=2.20261207.03"></script>
 </body>
 </html>
