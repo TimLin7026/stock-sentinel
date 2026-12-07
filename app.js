@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261207.01');
+        const appVersion = ref('v2.20261207.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -3899,6 +3899,12 @@ createApp({
             { name: '籌碼吸籌比(5日)', desc: '法人加速出貨 🚨 (-62.2%)', emoji: '🟢' },
             { name: '法人買超加速度', desc: '買賣超力道平穩', emoji: '⚪' },
             { name: 'K線型態', desc: '無明顯型態', emoji: '⚪' },
+            {
+                name: '波段4信號(20日)',
+                desc: '尚未共振 (0/4 項：近20日無漲停/跳空/4連陽/持續倍量)',
+                emoji: '⚪',
+                subLines: ['漲停:0次 │ 跳空:無 │ 連陽:最大0天 │ 倍量:0天']
+            },
             { 
                 name: 'RSI12搶反彈與預估', 
                 desc: '', 
@@ -3906,6 +3912,119 @@ createApp({
                 subLines: ['買點預測：目前股價強勢/橫盤，未滿足起跌條件', '賣點預估：目前無反彈賣信號'] 
             }
         ]);
+
+        // ─── 🎯 波段 4 核心信號量化引擎 (近 20 日 K 線，100% 對齊後端 market_worker.py) ───
+        const compute20DaySwingSignalFromRows = (rows) => {
+            if (!Array.isArray(rows) || rows.length < 2) {
+                return {
+                    emoji: '⚪',
+                    hit_count: 0,
+                    desc: '資料天數不足，尚無法評估近20日波段4信號',
+                    sub: '漲停:0次 │ 跳空:無 │ 連陽:0天 │ 倍量:0天'
+                };
+            }
+            const getRowVals = (r) => {
+                if (Array.isArray(r)) {
+                    return { o: Number(r[1]) || 0, h: Number(r[2]) || 0, l: Number(r[3]) || 0, c: Number(r[4]) || 0, v: Number(r[5]) || 0 };
+                }
+                return { o: Number(r.open) || 0, h: Number(r.high) || 0, l: Number(r.low) || 0, c: Number(r.close) || 0, v: Number(r.volume) || 0 };
+            };
+            const parsed = rows.map(getRowVals);
+            const nTotal = parsed.length;
+            const windowLen = Math.min(20, nTotal);
+            const startIdx = nTotal - windowLen;
+
+            // 基準均量：近 20 日之前最多 20 日均量
+            const baseSlice = parsed.slice(Math.max(0, startIdx - 20), startIdx);
+            let baseVol = 0;
+            if (baseSlice.length >= 3) {
+                baseVol = baseSlice.reduce((s, x) => s + x.v, 0) / baseSlice.length;
+            }
+            if (!(baseVol > 0)) {
+                const posVols = parsed.map(x => x.v).filter(v => v > 0);
+                baseVol = posVols.length > 0 ? (posVols.reduce((s, v) => s + v, 0) / posVols.length) : 0;
+            }
+
+            let limitUpCnt = 0;
+            let lastLimitAgo = null;
+            let gapCnt = 0;
+            let unfilledGapCnt = 0;
+            let maxYang = 0;
+            let curYang = 0;
+            let doubleVolCnt = 0;
+            let maxVolRatio = 0;
+            let curConsec15x = 0;
+            let maxConsec15x = 0;
+
+            for (let i = startIdx; i < nTotal; i++) {
+                const { o, h, l, c, v } = parsed[i];
+                // 1. 近期漲停 (>= 9.5%)
+                if (i >= 1 && parsed[i - 1].c > 0) {
+                    const pct = (c - parsed[i - 1].c) / parsed[i - 1].c;
+                    if (pct >= 0.095) {
+                        limitUpCnt++;
+                        lastLimitAgo = (nTotal - 1) - i;
+                    }
+                }
+                // 2. 向上跳空缺口 (low > prev_high)
+                if (i >= 1 && parsed[i - 1].h > 0 && l > parsed[i - 1].h) {
+                    gapCnt++;
+                    let laterMinLow = l;
+                    for (let j = i; j < nTotal; j++) {
+                        if (parsed[j].l < laterMinLow) laterMinLow = parsed[j].l;
+                    }
+                    if (laterMinLow > parsed[i - 1].h) unfilledGapCnt++;
+                }
+                // 3. 連續陽線 (close > open)
+                if (c > o) {
+                    curYang++;
+                    if (curYang > maxYang) maxYang = curYang;
+                } else {
+                    curYang = 0;
+                }
+                // 4. 持續放倍量
+                if (baseVol > 0 && v > 0) {
+                    const ratio = v / baseVol;
+                    if (ratio > maxVolRatio) maxVolRatio = ratio;
+                    if (ratio >= 2.0) doubleVolCnt++;
+                    if (ratio >= 1.5) {
+                        curConsec15x++;
+                        if (curConsec15x > maxConsec15x) maxConsec15x = curConsec15x;
+                    } else {
+                        curConsec15x = 0;
+                    }
+                }
+            }
+
+            const hitLabels = [];
+            if (limitUpCnt >= 1) hitLabels.push('漲停');
+            if (gapCnt >= 1) hitLabels.push(unfilledGapCnt > 0 ? '跳空未補' : '向上跳空');
+            if (maxYang >= 4) hitLabels.push(`${maxYang}連陽`);
+            if (doubleVolCnt >= 2 || (doubleVolCnt >= 1 && maxConsec15x >= 2)) hitLabels.push('持續倍量');
+
+            const hitCnt = hitLabels.length;
+            let emoji = '⚪';
+            let desc = '尚未共振 (0/4 項：近20日無漲停/跳空/4連陽/持續倍量)';
+            if (hitCnt >= 3) {
+                emoji = '🔴';
+                desc = `強勢共振 (命中 ${hitCnt}/4 項：${hitLabels.join('、')})`;
+            } else if (hitCnt >= 1) {
+                emoji = '🟡';
+                desc = `局部表態 (命中 ${hitCnt}/4 項：${hitLabels.join('、')})`;
+            }
+
+            const limitSub = `漲停:${limitUpCnt}次` + (limitUpCnt > 0 ? `(${lastLimitAgo === 0 ? '今日' : `${lastLimitAgo}天前`})` : '');
+            const gapSub = '跳空:' + (unfilledGapCnt > 0 ? `未補(${unfilledGapCnt}次)` : (gapCnt > 0 ? '已回補' : '無'));
+            const yangSub = `連陽:最大${maxYang}天`;
+            const volSub = baseVol > 0 ? `倍量:${doubleVolCnt}天(最大${maxVolRatio.toFixed(1)}倍)` : '倍量:無基準';
+
+            return {
+                emoji,
+                hit_count: hitCnt,
+                desc,
+                sub: `${limitSub} │ ${gapSub} │ ${yangSub} │ ${volSub}`
+            };
+        };
 
         // ─── 核心個股資料庫清單 ───
         const stockList = ref([]);
@@ -4105,6 +4224,24 @@ createApp({
                         emoji: clvEmoji
                     });
                 }
+            }
+
+            // 13.5 🎯 波段 4 核心信號組合特徵 (近 20 日 K 線，優先採用雲端大腦快照，若無則即時從歷史 K 線補算)
+            let swing4Obj = (stratDict.swing_4sig_20d && typeof stratDict.swing_4sig_20d === 'object') ? stratDict.swing_4sig_20d : null;
+            if (!swing4Obj && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
+                const rawCode = String(code).trim();
+                const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
+                if (histRows && histRows.length >= 2) {
+                    swing4Obj = compute20DaySwingSignalFromRows(histRows);
+                }
+            }
+            if (swing4Obj && swing4Obj.desc) {
+                features.push({
+                    name: '波段4信號(20日)',
+                    desc: swing4Obj.desc,
+                    emoji: swing4Obj.emoji || '⚪',
+                    subLines: swing4Obj.sub ? [swing4Obj.sub] : []
+                });
             }
 
             // 14. 🎯 RSI12搶反彈與預估 (100% 完全對齊地端截圖與規則，直接採用真實計算之 rsi_info)
@@ -11277,6 +11414,8 @@ ${portfolioDataBlock}
                     clv_comment = '偏內盤主動賣壓';
                 }
 
+                const swing4 = compute20DaySwingSignalFromRows(rows);
+
                 const lines = [
                     `🎯 策略特徵指標 (最新交易日)：`,
                     `- ${ma_emoji} 均線趨勢：${ma_align}`,
@@ -11291,7 +11430,8 @@ ${portfolioDataBlock}
                     `- ${kp_prefix_emoji} K線型態：${kp_clean || '無明顯型態'}`,
                     `- ${bias_cost_emoji} 成本乖離率：均價 $${vwap_latest.toFixed(2)} (乖離率 ${bias_cost_sign}${bias_cost_latest.toFixed(2)}%，${bias_cost_comment})`,
                     `- ${pivot_emoji} 多空平衡點：樞紐價 $${pivot_latest.toFixed(2)} (${pivot_comment})`,
-                    `- ${clv_emoji} 資金動能：動能係數 ${clv_sign_latest}${clv_rounded_latest.toFixed(2)} (${clv_comment})`
+                    `- ${clv_emoji} 資金動能：動能係數 ${clv_sign_latest}${clv_rounded_latest.toFixed(2)} (${clv_comment})`,
+                    `- ${swing4.emoji} 波段4信號(20日)：${swing4.desc}（${swing4.sub}）`
                 ];
                 if (rsi_line) lines.push(rsi_line);
                 const exDiv = exDividendsMap.value && (exDividendsMap.value[sc] || exDividendsMap.value[stock.code]);

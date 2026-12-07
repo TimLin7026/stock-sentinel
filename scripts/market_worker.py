@@ -968,6 +968,122 @@ def compute_rsi12_strategy_and_state(df_target):
     return rsi_info, rsi_state
 
 
+def compute_20d_swing_signals(df_target):
+    """
+    🎯 波段 4 核心信號量化引擎 (依影片 CaJKpu2t1ts 規格，以近 20 日 K 線為判斷視窗)
+    1. 近期漲停信號 (漲幅 >= 9.5%)
+    2. 向上跳空缺口 (當日最低 > 昨日最高，區分未回補/已回補)
+    3. 連續陽線形態 (最大連紅 >= 4 天，收盤 > 開盤)
+    4. 持續放倍量 (較基準均量 >= 2.0 倍達 2 天以上，或單日 >= 2.0 倍且連續 >= 2 天放量 >= 1.5 倍)
+    """
+    n_total = len(df_target)
+    if n_total < 2:
+        return {
+            "emoji": "⚪",
+            "hit_count": 0,
+            "desc": "資料天數不足，尚無法評估近20日波段4信號",
+            "sub": "漲停:0次 │ 跳空:無 │ 連陽:0天 │ 倍量:0天"
+        }
+
+    window_len = min(20, n_total)
+    start_idx = n_total - window_len
+    base_slice = df_target.iloc[max(0, start_idx - 20):start_idx]
+    if len(base_slice) >= 3 and float(base_slice["volume"].mean()) > 0:
+        base_vol = float(base_slice["volume"].mean())
+    else:
+        pos_vols = df_target["volume"][df_target["volume"] > 0]
+        base_vol = float(pos_vols.mean()) if len(pos_vols) > 0 else 0.0
+
+    opens = df_target["open"].astype(float).tolist()
+    highs = df_target["high"].astype(float).tolist()
+    lows = df_target["low"].astype(float).tolist()
+    closes = df_target["close"].astype(float).tolist()
+    vols = df_target["volume"].astype(float).tolist()
+
+    limit_up_cnt = 0
+    last_limit_ago = None
+    gap_cnt = 0
+    unfilled_gap_cnt = 0
+
+    max_yang = 0
+    cur_yang = 0
+    double_vol_cnt = 0
+    max_vol_ratio = 0.0
+    cur_consec_15x = 0
+    max_consec_15x = 0
+
+    for i in range(start_idx, n_total):
+        o, h, l, c, v = opens[i], highs[i], lows[i], closes[i], vols[i]
+        # 1. 近期漲停 (>= 9.5%)
+        if i >= 1 and closes[i - 1] > 0:
+            pct = (c - closes[i - 1]) / closes[i - 1]
+            if pct >= 0.095:
+                limit_up_cnt += 1
+                last_limit_ago = (n_total - 1) - i
+
+        # 2. 向上跳空缺口 (low > prev_high)
+        if i >= 1 and highs[i - 1] > 0 and l > highs[i - 1]:
+            gap_cnt += 1
+            later_min_low = min(lows[i:]) if i < n_total else l
+            if later_min_low > highs[i - 1]:
+                unfilled_gap_cnt += 1
+
+        # 3. 連續陽線 (close > open)
+        if c > o:
+            cur_yang += 1
+            if cur_yang > max_yang:
+                max_yang = cur_yang
+        else:
+            cur_yang = 0
+
+        # 4. 持續放倍量
+        if base_vol > 0 and v > 0:
+            ratio = v / base_vol
+            if ratio > max_vol_ratio:
+                max_vol_ratio = ratio
+            if ratio >= 2.0:
+                double_vol_cnt += 1
+            if ratio >= 1.5:
+                cur_consec_15x += 1
+                if cur_consec_15x > max_consec_15x:
+                    max_consec_15x = cur_consec_15x
+            else:
+                cur_consec_15x = 0
+
+    hit_labels = []
+    if limit_up_cnt >= 1:
+        hit_labels.append("漲停")
+    if gap_cnt >= 1:
+        hit_labels.append("跳空未補" if unfilled_gap_cnt > 0 else "向上跳空")
+    if max_yang >= 4:
+        hit_labels.append(f"{max_yang}連陽")
+    if double_vol_cnt >= 2 or (double_vol_cnt >= 1 and max_consec_15x >= 2):
+        hit_labels.append("持續倍量")
+
+    hit_cnt = len(hit_labels)
+    if hit_cnt >= 3:
+        emoji = "🔴"
+        desc = f"強勢共振 (命中 {hit_cnt}/4 項：{'、'.join(hit_labels)})"
+    elif hit_cnt >= 1:
+        emoji = "🟡"
+        desc = f"局部表態 (命中 {hit_cnt}/4 項：{'、'.join(hit_labels)})"
+    else:
+        emoji = "⚪"
+        desc = "尚未共振 (0/4 項：近20日無漲停/跳空/4連陽/持續倍量)"
+
+    limit_sub = f"漲停:{limit_up_cnt}次" + (f"({'今日' if last_limit_ago == 0 else str(last_limit_ago) + '天前'})" if limit_up_cnt > 0 else "")
+    gap_sub = "跳空:" + (f"未補({unfilled_gap_cnt}次)" if unfilled_gap_cnt > 0 else ("已回補" if gap_cnt > 0 else "無"))
+    yang_sub = f"連陽:最大{max_yang}天"
+    vol_sub = f"倍量:{double_vol_cnt}天(最大{max_vol_ratio:.1f}倍)" if base_vol > 0 else "倍量:無基準"
+
+    return {
+        "emoji": emoji,
+        "hit_count": hit_cnt,
+        "desc": desc,
+        "sub": f"{limit_sub} │ {gap_sub} │ {yang_sub} │ {vol_sub}"
+    }
+
+
 def calculate_all_stock_indicators(conn, lookback_days=160):
     print("⚡ [運算] 正在啟動全市場 6 大青紅燈指標與策略特徵矩陣全量滾算 (100% 對齊電腦端)...")
     start_time = time.time()
@@ -1282,6 +1398,9 @@ def calculate_all_stock_indicators(conn, lookback_days=160):
         else:
             p_rsi12 = t_rsi12
 
+        # 波段 4 核心信號組合特徵 (近 20 日 K 線)
+        swing_4sig_20d = compute_20d_swing_signals(df_raw)
+
         # 6 大青紅燈指標 (數值 1: 多/紅, -1: 空/綠)
         t_mtm = int(latest_row["P10_MTM_Cross"])
         t_osc = int(latest_row["P1_MACD_OSC"])
@@ -1402,6 +1521,7 @@ def calculate_all_stock_indicators(conn, lookback_days=160):
                 "absorption_status": absorption_status,
                 "accel_status": accel_status,
                 "k_pattern": k_pattern,
+                "swing_4sig_20d": swing_4sig_20d,
                 "rsi_info": rsi_info,
                 "chip_3d": chip_3d,
                 "vwap": vwap_val,
