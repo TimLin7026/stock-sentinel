@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261207.05');
+        const appVersion = ref('v2.20261207.06');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -4040,9 +4040,10 @@ createApp({
             if (!stratDict || typeof stratDict !== 'object') return defaultFeatures.value;
             const features = [];
 
-            // 1. 🎯 波段 4 核心信號組合特徵 (近 20 日 K 線，置頂第 1 順位；優先採用雲端大腦快照，若無則即時從歷史 K 線補算)
+            // 1. 🎯 波段 4 核心信號組合特徵 (近 20 日 K 線，置頂第 1 順位；優先採用雲端大腦快照，若無或為舊版寬鬆快照則即時從歷史 K 線依嚴格版重算)
             let swing4Obj = (stratDict.swing_4sig_20d && typeof stratDict.swing_4sig_20d === 'object') ? stratDict.swing_4sig_20d : null;
-            if (!swing4Obj && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
+            const isLegacyGapSnap = !!(swing4Obj && typeof swing4Obj.desc === 'string' && swing4Obj.desc.includes('向上跳空'));
+            if ((!swing4Obj || isLegacyGapSnap) && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
                 const rawCode = String(code).trim();
                 const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
                 if (histRows && histRows.length >= 2) {
