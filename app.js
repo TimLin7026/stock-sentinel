@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261208.01');
+        const appVersion = ref('v2.20261208.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -4016,7 +4016,9 @@ createApp({
             const limitSub = `漲停:${limitUpCnt}次` + (limitUpCnt > 0 ? `(${lastLimitAgo === 0 ? '今日' : `${lastLimitAgo}天前`})` : '');
             const gapSub = '跳空:' + (unfilledGapCnt > 0 ? `未補(${unfilledGapCnt}次)` : (gapCnt > 0 ? '已回補' : '無'));
             const yangSub = `連陽:最大${maxYang}天`;
-            const volSub = baseVol > 0 ? `倍量:${doubleVolCnt}天(最大${maxVolRatio.toFixed(1)}倍)` : '倍量:無基準';
+            const volSub = baseVol > 0
+                ? ((doubleVolCnt === 1 && maxConsec15x >= 2) ? `倍量:1天+連放(最大${maxVolRatio.toFixed(1)}倍)` : `倍量:${doubleVolCnt}天(最大${maxVolRatio.toFixed(1)}倍)`)
+                : '倍量:無基準';
 
             return {
                 emoji,
@@ -4067,6 +4069,9 @@ createApp({
                     newDesc = `局部表態 (命中 ${cnt}/4 項：${kept.join('、')})`;
                 }
                 swing4Obj = { ...swing4Obj, emoji: newEmoji, hit_count: cnt, desc: newDesc };
+            }
+            if (swing4Obj && swing4Obj.sub && swing4Obj.desc && !String(swing4Obj.desc).includes('尚未共振') && String(swing4Obj.desc).includes('持續倍量') && String(swing4Obj.sub).includes('倍量:1天(最大')) {
+                swing4Obj = { ...swing4Obj, sub: String(swing4Obj.sub).replace('倍量:1天(最大', '倍量:1天+連放(最大') };
             }
             if (swing4Obj && swing4Obj.desc) {
                 features.push({
@@ -4323,7 +4328,7 @@ createApp({
                     const d = m ? parseInt(m[1], 10) : 0;
                     const descStr = String(desc || '');
                     const hasVolHit = !descStr.includes('尚未共振') && /命中\s*\d+\/4\s*項：[^)）]*持續倍量/.test(descStr);
-                    active = d >= 2 || (d >= 1 && hasVolHit);
+                    active = d >= 2 || seg.includes('+連放') || (d >= 1 && hasVolHit);
                 }
                 return { text: seg, active };
             });

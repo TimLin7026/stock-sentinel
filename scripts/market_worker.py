@@ -1074,7 +1074,13 @@ def compute_20d_swing_signals(df_target):
     limit_sub = f"漲停:{limit_up_cnt}次" + (f"({'今日' if last_limit_ago == 0 else str(last_limit_ago) + '天前'})" if limit_up_cnt > 0 else "")
     gap_sub = "跳空:" + (f"未補({unfilled_gap_cnt}次)" if unfilled_gap_cnt > 0 else ("已回補" if gap_cnt > 0 else "無"))
     yang_sub = f"連陽:最大{max_yang}天"
-    vol_sub = f"倍量:{double_vol_cnt}天(最大{max_vol_ratio:.1f}倍)" if base_vol > 0 else "倍量:無基準"
+    if base_vol > 0:
+        if double_vol_cnt == 1 and max_consec_15x >= 2:
+            vol_sub = f"倍量:1天+連放(最大{max_vol_ratio:.1f}倍)"
+        else:
+            vol_sub = f"倍量:{double_vol_cnt}天(最大{max_vol_ratio:.1f}倍)"
+    else:
+        vol_sub = "倍量:無基準"
 
     return {
         "emoji": emoji,
