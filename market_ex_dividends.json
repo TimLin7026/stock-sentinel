@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-08 14:49:19",
+  "updatedAt": "2026-12-08 16:30:59",
   "count": 127,
   "items": [
     {
@@ -269,8 +269,8 @@
       "exDate": "2026-12-10",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.06,
+      "dividendYield": "單次 0.53%"
     },
     {
       "code": "2330",
