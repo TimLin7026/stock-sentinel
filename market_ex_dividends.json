@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-07 16:30:26",
-  "count": 124,
+  "updatedAt": "2026-12-07 21:14:27",
+  "count": 125,
   "items": [
     {
       "code": "3706",
@@ -70,7 +70,7 @@
       "daysLeft": -5,
       "exType": "息",
       "cashDividend": 0.138,
-      "dividendYield": "單次 2.13%"
+      "dividendYield": "單次 1.91%"
     },
     {
       "code": "00950B",
@@ -100,7 +100,7 @@
       "daysLeft": -4,
       "exType": "息",
       "cashDividend": 0.058,
-      "dividendYield": "單次 0.47%"
+      "dividendYield": "單次 0.45%"
     },
     {
       "code": "00953B",
@@ -110,7 +110,7 @@
       "daysLeft": -4,
       "exType": "息",
       "cashDividend": 0.067,
-      "dividendYield": "單次 0.70%"
+      "dividendYield": "單次 0.69%"
     },
     {
       "code": "00959B",
@@ -1241,6 +1241,16 @@
       "exType": "息",
       "cashDividend": 1.8,
       "dividendYield": "5.53%"
+    },
+    {
+      "code": "5306",
+      "name": "桂盟",
+      "market": "上市",
+      "exDate": "2026-12-21",
+      "daysLeft": 14,
+      "exType": "息",
+      "cashDividend": 1.247762,
+      "dividendYield": "4.57%"
     }
   ]
 }
