@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261207.07');
+        const appVersion = ref('v2.20261208.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -4321,7 +4321,9 @@ createApp({
                 } else if (seg.startsWith('倍量:')) {
                     const m = seg.match(/倍量:(\d+)\s*天/);
                     const d = m ? parseInt(m[1], 10) : 0;
-                    active = d >= 2 || (d >= 1 && String(desc || '').includes('持續倍量'));
+                    const descStr = String(desc || '');
+                    const hasVolHit = !descStr.includes('尚未共振') && /命中\s*\d+\/4\s*項：[^)）]*持續倍量/.test(descStr);
+                    active = d >= 2 || (d >= 1 && hasVolHit);
                 }
                 return { text: seg, active };
             });
