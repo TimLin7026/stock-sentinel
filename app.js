@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261209.01');
+        const appVersion = ref('v2.20261209.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -813,10 +813,28 @@ createApp({
 
         // ─── 專題戰報 db_meta 純讀寫函式 (統一五大專題 Key: global / tw / etf / macro / portfolio) ───
         const TOPIC_REPORT_KEYS = ['global', 'tw', 'etf', 'macro', 'portfolio'];
-        const normTopicTime14 = (rawTime) => {
-            const d = String(rawTime || '').replace(/\D/g, '');
+        const normalizeDateTimeDigits = (rawTime) => {
+            const str = String(rawTime || '').trim();
+            if (!str) return '';
+            // 優先依分隔符精準解析 YYYY[-/]M[-/]D [上午|下午|AM|PM] [H:mm[:ss]]，避免單數位月/日拔除分隔符後錯位 (如 12/4 -> 42)
+            const m = str.match(/(\d{4})\s*[-/年]\s*(\d{1,2})\s*[-/月]\s*(\d{1,2})日?(?:[\s,T]*(上午|下午|AM|PM)?\s*(\d{1,2})\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2}))?\s*(AM|PM)?)?/i);
+            if (m) {
+                const y = m[1];
+                const mo = m[2].padStart(2, '0');
+                const d = m[3].padStart(2, '0');
+                let hh = m[5] !== undefined ? parseInt(m[5], 10) : 0;
+                const ap = (m[4] || m[8] || '').toUpperCase();
+                if ((ap === '下午' || ap === 'PM') && hh < 12) hh += 12;
+                else if ((ap === '上午' || ap === 'AM') && hh === 12) hh = 0;
+                const hhStr = m[5] !== undefined ? String(hh).padStart(2, '0') : '00';
+                const mmStr = m[6] !== undefined ? m[6].padStart(2, '0') : '00';
+                const ssStr = m[7] !== undefined ? m[7].padStart(2, '0') : '00';
+                return `${y}${mo}${d}${hhStr}${mmStr}${ssStr}`;
+            }
+            const d = str.replace(/\D/g, '');
             return d.length >= 8 ? d.padEnd(14, '0').slice(0, 14) : '';
         };
+        const normTopicTime14 = (rawTime) => normalizeDateTimeDigits(rawTime);
 
         const readTopicReportsFromDbPure = (db) => {
             const res = {
@@ -7074,7 +7092,7 @@ createApp({
         // ─── 格式化專題戰報顯示日期時間 (標準 YYYY/MM/DD HH:mm，對齊個股短評規格) ───
         const formatTopicReportDisplayDate = (rawTime) => {
             if (!rawTime || typeof rawTime !== 'string') return '';
-            const digits = rawTime.replace(/\D/g, '');
+            const digits = normalizeDateTimeDigits(rawTime);
             if (digits.length >= 12) {
                 return `${digits.slice(0, 4)}/${digits.slice(4, 6)}/${digits.slice(6, 8)} ${digits.slice(8, 10)}:${digits.slice(10, 12)}`;
             }
