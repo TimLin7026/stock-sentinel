@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261209.02');
+        const appVersion = ref('v2.20261209.03');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -1686,17 +1686,16 @@ createApp({
 
         const computeReportFreshnessLevel = (rawReportTime, hasActualReport, marketTradingDay8 = '') => {
             if (!hasActualReport || !rawReportTime) return 'red';
-            const digits = String(rawReportTime).replace(/\D/g, '');
-            if (!digits || digits.length < 8) return 'red';
-            const reportDigits14 = digits.padEnd(14, '0').slice(0, 14);
+            const reportDigits14 = normalizeDateTimeDigits(rawReportTime);
+            if (!reportDigits14 || reportDigits14.length < 8) return 'red';
             const reportDate8 = reportDigits14.slice(0, 8);
 
             // 取得最新有效開市日 (8碼 YYYYMMDD)
-            let mDay = String(marketTradingDay8 || (marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').replace(/\D/g, '').slice(0, 8);
+            let mDay = normalizeDateTimeDigits(marketTradingDay8 || (marketSyncMeta.value && marketSyncMeta.value.marketDate) || '').slice(0, 8);
 
             // 取得大腦最後產出時間基準 (如 2026-12-03 14:48:18 -> 20261203144818)
             const brainStr = String((marketSyncMeta.value && marketSyncMeta.value.cloudGeneratedAt) || '').trim();
-            let brainDigits14 = brainStr.replace(/\D/g, '').padEnd(14, '0').slice(0, 14);
+            let brainDigits14 = normalizeDateTimeDigits(brainStr);
 
             if (!mDay && brainDigits14.length >= 8) {
                 mDay = brainDigits14.slice(0, 8);
