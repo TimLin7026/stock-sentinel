@@ -1804,16 +1804,32 @@ def main():
     hist_size_kb = round(os.path.getsize(staging_hist_path) / 1024, 1)
     print(f"📈 [Staging 清洗區] 暫存 60 日技術指標時序包生成完畢 -> {staging_hist_path} ({hist_size_kb} KB)")
 
+    # 6.3 輸出近 5 日滾動增量時序包 (供前端 1MB 級極速增量同步，降低 15MB 整包重複下載)
+    recent5_map = {code: rows[-5:] for code, rows in clean_history.items() if rows}
+    recent5_dates = sorted({str(r[0]) for rows in recent5_map.values() for r in rows if r and len(r) > 0})[-5:]
+    recent5_bytes = json.dumps(recent5_map, ensure_ascii=False, cls=NumpyEncoder, allow_nan=False).encode('utf-8')
+    staging_recent5_path = os.path.join(OUTPUT_DIR, "staging_history_recent5d.json.gz")
+    with gzip.open(staging_recent5_path, 'wb', compresslevel=9) as f:
+        f.write(recent5_bytes)
+
+    recent5_size_kb = round(os.path.getsize(staging_recent5_path) / 1024, 1)
+    health_report["recent_5_dates"] = recent5_dates
+    health_report["recent5d_size_kb"] = recent5_size_kb
+    print(f"⚡ [Staging 清洗區] 暫存近 5 日增量時序包生成完畢 -> {staging_recent5_path} ({recent5_size_kb} KB, 日期: {recent5_dates})")
+
     # 7. 審計合格：原子熱替換 (Promotion to Production)
     final_gz_path = os.path.join(OUTPUT_DIR, "market_snapshot.json.gz")
     final_hist_path = os.path.join(OUTPUT_DIR, "market_history_60d.json.gz")
+    final_recent5_path = os.path.join(OUTPUT_DIR, "market_history_recent5d.json.gz")
     os.replace(staging_gz_path, final_gz_path)
     os.replace(staging_hist_path, final_hist_path)
+    os.replace(staging_recent5_path, final_recent5_path)
     if OUTPUT_DIR != PROJECT_ROOT:
         import shutil
         shutil.copy2(final_gz_path, os.path.join(PROJECT_ROOT, "market_snapshot.json.gz"))
         shutil.copy2(final_hist_path, os.path.join(PROJECT_ROOT, "market_history_60d.json.gz"))
-    print(f"⚡ [Production 正式發布] 原子熱替換完成 -> {final_gz_path} & {final_hist_path}")
+        shutil.copy2(final_recent5_path, os.path.join(PROJECT_ROOT, "market_history_recent5d.json.gz"))
+    print(f"⚡ [Production 正式發布] 原子熱替換完成 -> {final_gz_path} & {final_hist_path} & {final_recent5_path}")
 
     # 8. 更新健康狀態為 READY
     next_run_info = compute_next_scheduled_run()

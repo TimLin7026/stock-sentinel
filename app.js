@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261208.02');
+        const appVersion = ref('v2.20261209.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -2063,11 +2063,15 @@ createApp({
             // 5. 注入應用並刷新持股損益
             applyMarketSnapshot(snapshotData, healthData);
 
-            // 6. 離線快取寫入 IndexedDB 並清除舊時序快取以確保走勢線最新
+            // 6. 離線快取寫入 IndexedDB（保留 120 日歷史底包，交由 loadAllStockHistory 智慧判定 5 日增量合併或回退完整包）
+            if (Array.isArray(healthData.recent_5_dates)) {
+                try {
+                    localStorage.setItem('sentinel_cloud_recent5_dates', JSON.stringify(healthData.recent_5_dates));
+                } catch (e) {}
+            }
             if (window.localforage) {
                 try {
                     await localforage.setItem('sentinel_market_snapshot', snapshotData);
-                    await localforage.removeItem('sentinel_market_history_60d');
                     stockHistoryCache = null;
                 } catch (e) {
                     console.warn("快照離線儲存失敗:", e);
@@ -2776,39 +2780,133 @@ createApp({
             };
         };
 
-        // 下載並解壓 120 日技術指標時序數據包 (具備自動長度檢驗與舊快取自癒機制)
-        const loadAllStockHistory = async (forceRefresh = false) => {
-            if (!forceRefresh && stockHistoryCache) {
-                const keys = Object.keys(stockHistoryCache);
-                const sample = keys.length > 0 ? stockHistoryCache[keys[0]] : null;
-                if (sample && sample.length >= 100 && sample[sample.length - 1].length >= 29) {
-                    return stockHistoryCache;
+        // 合併近 5 日增量 K 線至既有 120 日底包 (依日期去重覆寫並裁剪最新 maxDays 筆)
+        const mergeRecent5History = (baseMap, recent5Map, maxDays = 120) => {
+            const merged = {};
+            const allCodes = new Set([...Object.keys(baseMap || {}), ...Object.keys(recent5Map || {})]);
+            allCodes.forEach(code => {
+                const oldRows = Array.isArray(baseMap && baseMap[code]) ? baseMap[code] : [];
+                const newRows = Array.isArray(recent5Map && recent5Map[code]) ? recent5Map[code] : [];
+                if (!newRows.length) {
+                    if (oldRows.length) merged[code] = oldRows.slice(-maxDays);
+                    return;
                 }
+                const firstNewDate = String(newRows[0][0] || '').replace(/\//g, '-');
+                const keptOld = oldRows.filter(r => r && r.length > 0 && String(r[0]).replace(/\//g, '-') < firstNewDate);
+                merged[code] = keptOld.concat(newRows).slice(-maxDays);
+            });
+            return merged;
+        };
+
+        // 下載並解壓 120 日技術指標時序數據包 (支援「5日滾動增量合併＋缺口自動回退完整包」)
+        const loadAllStockHistory = async (forceRefresh = false) => {
+            const normDate = (d) => {
+                const s = String(d || '').trim().replace(/\//g, '-');
+                if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+                return s;
+            };
+            const isValidHistoryMap = (map) => {
+                if (!map || typeof map !== 'object') return false;
+                const sample = map['2330'] || Object.values(map).find(v => Array.isArray(v) && v.length > 0);
+                return !!(sample && sample.length >= 100 && sample[sample.length - 1].length >= 29);
+            };
+            const getLatestHistoryDate = (map) => {
+                if (!map || typeof map !== 'object') return '';
+                const sample = map['2330'] || Object.values(map).find(v => Array.isArray(v) && v.length > 0);
+                return (sample && sample.length > 0) ? normDate(sample[sample.length - 1][0]) : '';
+            };
+
+            // 1. 取得本地記憶體或 IndexedDB 合法底包
+            let baseCache = null;
+            if (isValidHistoryMap(stockHistoryCache)) {
+                baseCache = stockHistoryCache;
+            } else {
                 stockHistoryCache = null;
-            }
-            
-            // 優先讀取 IndexedDB 快取 (需驗證欄位長度 >= 29 且開市天數 >= 100 確保具備 120 天數據)
-            if (!forceRefresh && window.localforage) {
-                try {
-                    const cached = await localforage.getItem('sentinel_market_history_60d');
-                    if (cached && typeof cached === 'object') {
-                        const keys = Object.keys(cached);
-                        const sample = keys.length > 0 ? cached[keys[0]] : null;
-                        if (sample && sample.length >= 100 && sample[sample.length - 1].length >= 29) {
-                            stockHistoryCache = cached;
-                            return stockHistoryCache;
-                        } else {
+                if (window.localforage) {
+                    try {
+                        const cached = await localforage.getItem('sentinel_market_history_60d');
+                        if (isValidHistoryMap(cached)) {
+                            baseCache = cached;
+                        } else if (cached) {
                             console.log("⚠️ 檢測到舊版走勢時序數據快取 (天數不足 100 或欄位數不足 29)，自動清除並重新由雲端下載最新時序包...");
                             await localforage.removeItem('sentinel_market_history_60d');
-                            stockHistoryCache = null;
                         }
-                    }
-                } catch(e) {}
+                    } catch(e) {}
+                }
             }
 
-            // 網路拉取 gzip (直連 Raw 破除快取)
             const rawBaseUrl = 'https://raw.githubusercontent.com/TimLin7026/stock-sentinel/main';
             const fallbackBaseUrl = '.';
+
+            // 2. 若已有合法底包，檢查雲端最新日期與近 5 日日期清單，決定免下載 / 走 5 日增量 / 回退完整包
+            if (baseCache) {
+                const localLastDate = getLatestHistoryDate(baseCache);
+                let cloudTargetDate = normDate(localStorage.getItem('sentinel_market_date'));
+                let cloudRecent5Dates = [];
+                try {
+                    const savedR5 = JSON.parse(localStorage.getItem('sentinel_cloud_recent5_dates') || '[]');
+                    if (Array.isArray(savedR5)) cloudRecent5Dates = savedR5.map(normDate).filter(Boolean);
+                } catch(e) {}
+
+                // 若強制刷新或本地尚無 recent5 日期清單，先輕量拉取 market_health.json (< 3KB) 確認雲端狀態
+                if (forceRefresh || !cloudRecent5Dates.length) {
+                    try {
+                        const hRes = await fetch(`${rawBaseUrl}/market_health.json?_t=${Date.now()}`, { cache: 'no-store' });
+                        if (hRes.ok) {
+                            const hJson = await hRes.json();
+                            if (hJson.target_date) cloudTargetDate = normDate(hJson.target_date);
+                            if (Array.isArray(hJson.recent_5_dates)) {
+                                cloudRecent5Dates = hJson.recent_5_dates.map(normDate).filter(Boolean);
+                                localStorage.setItem('sentinel_cloud_recent5_dates', JSON.stringify(cloudRecent5Dates));
+                            }
+                        }
+                    } catch(e) {}
+                }
+
+                // 情況 A：本地已是最新開市日，0 MB 免下載
+                if (!forceRefresh && localLastDate && cloudTargetDate && localLastDate >= cloudTargetDate) {
+                    stockHistoryCache = baseCache;
+                    return stockHistoryCache;
+                }
+
+                // 情況 B：本地最新日期落在雲端近 5 日清單中（涵蓋 1~4 個交易日差距，無斷層風險），走 ~1MB 增量通道
+                if (localLastDate && cloudRecent5Dates.includes(localLastDate)) {
+                    let deltaBuffer = null;
+                    try {
+                        const dRes = await fetch(`${rawBaseUrl}/market_history_recent5d.json.gz?_t=${Date.now()}`, { cache: 'no-store' });
+                        if (dRes.ok) deltaBuffer = await dRes.arrayBuffer();
+                    } catch(e) {}
+                    if (!deltaBuffer) {
+                        try {
+                            const dRes = await fetch(`${fallbackBaseUrl}/market_history_recent5d.json.gz?_t=${Date.now()}`, { cache: 'no-store' });
+                            if (dRes.ok) deltaBuffer = await dRes.arrayBuffer();
+                        } catch(e) {}
+                    }
+                    if (deltaBuffer) {
+                        try {
+                            const recent5Map = await decompressGzip(deltaBuffer);
+                            const mergedMap = mergeRecent5History(baseCache, recent5Map, 120);
+                            const mergedDate = getLatestHistoryDate(mergedMap);
+                            if (isValidHistoryMap(mergedMap) && (!cloudTargetDate || mergedDate >= cloudTargetDate)) {
+                                console.log(`⚡ [5日增量同步完成] 本地 ${localLastDate} ➔ ${mergedDate}（免抓 15MB 整包）`);
+                                stockHistoryCache = mergedMap;
+                                if (window.localforage) {
+                                    try { await localforage.setItem('sentinel_market_history_60d', stockHistoryCache); } catch(e) {}
+                                }
+                                return stockHistoryCache;
+                            }
+                        } catch(e) {
+                            console.warn("⚠️ 近5日增量合併異常，自動回退完整包下載:", e);
+                        }
+                    }
+                } else if (!forceRefresh && localLastDate && !cloudTargetDate && !cloudRecent5Dates.length) {
+                    // 離線狀態且無法取得雲端日期時，直接使用現有底包
+                    stockHistoryCache = baseCache;
+                    return stockHistoryCache;
+                }
+            }
+
+            // 情況 C：無底包、結構過舊、超過 5 天未開或增量失敗 ➔ 自動回退下載 120 日完整包
             let histBuffer = null;
             try {
                 const res = await fetch(`${rawBaseUrl}/market_history_60d.json.gz?_t=${Date.now()}`, { cache: 'no-store' });
@@ -2823,6 +2921,10 @@ createApp({
             }
 
             if (!histBuffer) {
+                if (baseCache) {
+                    stockHistoryCache = baseCache;
+                    return stockHistoryCache;
+                }
                 throw new Error("無法下載個股歷史技術指標時序數據，請確認網路連線。");
             }
 
