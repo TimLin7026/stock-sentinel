@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261209.03');
+        const appVersion = ref('v2.20261210.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -8004,7 +8004,7 @@ createApp({
         };
 
         const selectAllBatchTopics = () => {
-            selectedBatchTopics.value = ['global', 'tw', 'etf', 'macro'];
+            selectedBatchTopics.value = [...TOPIC_REPORT_KEYS];
         };
 
         const clearAllBatchTopics = () => {
