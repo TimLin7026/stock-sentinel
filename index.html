@@ -444,42 +444,42 @@
             <section v-if="isAppUnlocked && currentTab === 'macro'" class="space-y-4 w-full max-w-full min-w-0 overflow-x-hidden">
 
 
-                <!-- 頂部 6 大專題導航列 (比照資產總覽：單排膠囊列 overflow-x-auto，手機端內部橫滑絕不撐寬整頁，電腦端自動均分) -->
+                <!-- 頂部 6 大專題導航列 (手機/電腦端均分緊湊單行，保留圖示與文字且 6 顆一次完整同框) -->
                 <div :class="theme === 'dark' ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'" 
-                     class="flex items-center gap-1 p-1.5 rounded-2xl border overflow-x-auto no-scrollbar w-full max-w-full text-[11px] sm:text-xs font-semibold">
+                     class="flex items-center gap-0.5 sm:gap-1 p-1 sm:p-1.5 rounded-2xl border overflow-x-auto no-scrollbar w-full max-w-full text-[11px] sm:text-xs font-semibold">
                     <button @click="setMacroSubTab('global')"
                             :class="macroSubTab === 'global' ? 'bg-indigo-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 min-w-0 py-1.5 px-0.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center gap-0.5 sm:gap-1">
                         <span>🌐</span>
                         <span>美股</span>
                     </button>
                     <button @click="setMacroSubTab('tw')"
                             :class="macroSubTab === 'tw' ? 'bg-emerald-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 min-w-0 py-1.5 px-0.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center gap-0.5 sm:gap-1">
                         <span>🇹🇼</span>
                         <span>台股</span>
                     </button>
                     <button @click="setMacroSubTab('etf')"
                             :class="macroSubTab === 'etf' ? 'bg-sky-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 min-w-0 py-1.5 px-0.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center gap-0.5 sm:gap-1">
                         <span>📈</span>
                         <span>ETF</span>
                     </button>
                     <button @click="setMacroSubTab('macro')"
                             :class="macroSubTab === 'macro' ? 'bg-amber-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 min-w-0 py-1.5 px-0.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center gap-0.5 sm:gap-1">
                         <span>🏦</span>
                         <span>總經</span>
                     </button>
                     <button @click="setMacroSubTab('portfolio')"
                             :class="macroSubTab === 'portfolio' ? 'bg-violet-600 text-white shadow' : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 min-w-0 py-1.5 px-0.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center gap-0.5 sm:gap-1">
                         <span>💼</span>
                         <span>持股</span>
                     </button>
                     <button @click="setMacroSubTab('signova')"
                             :class="macroSubTab === 'signova' ? (theme === 'dark' ? 'bg-slate-700 text-white shadow' : 'bg-slate-800 text-white shadow') : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200' : 'text-slate-600 hover:text-slate-900')"
-                            class="shrink-0 sm:flex-1 py-1.5 px-2.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center space-x-1">
+                            class="flex-1 min-w-0 py-1.5 px-0.5 sm:px-1 rounded-xl whitespace-nowrap transition active:scale-95 text-center flex items-center justify-center gap-0.5 sm:gap-1">
                         <span>🧭</span>
                         <span>友站</span>
                     </button>
@@ -4417,6 +4417,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261210.02"></script>
+    <script src="app.js?v=2.20261211.01"></script>
 </body>
 </html>
