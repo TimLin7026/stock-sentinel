@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261211.02');
+        const appVersion = ref('v2.20261211.03');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -6881,8 +6881,7 @@ createApp({
 
         const copyFullReportText = async () => {
             if (!currentReportStock.value) return;
-            const rawText = currentReportStock.value.fullStrategyContent || currentReportStock.value.summaryText || '';
-            const text = syncHeatLightsInReportText(rawText, currentReportStock.value.indicatorTags);
+            const text = currentReportStock.value.fullStrategyContent || currentReportStock.value.summaryText || '';
             if (!text) {
                 alert("⚠️ 暫無完整戰情報告內容可複製。");
                 return;
@@ -7133,42 +7132,9 @@ createApp({
             return formatReportHtml(text);
         };
 
-        // 確定性校準個股戰報內的「熱力青紅燈逐項審計 (1-6 燈)」：100% 強制對齊卡片當日真實燈色，杜絕 LLM 幻覺
-        const syncHeatLightsInReportText = (rawText, indicatorTags) => {
-            if (!rawText || typeof rawText !== 'string') return rawText || '';
-            if (!Array.isArray(indicatorTags) || indicatorTags.length < 6) return rawText;
-            const lightDefs = [
-                { key: 'MTM金', tag: indicatorTags[0] },
-                { key: 'OSC縮', tag: indicatorTags[1] },
-                { key: 'K趨', tag: indicatorTags[2] },
-                { key: 'DIF趨', tag: indicatorTags[3] },
-                { key: 'KD金', tag: indicatorTags[4] },
-                { key: 'MACD金', tag: indicatorTags[5] }
-            ];
-            return rawText.split(/\r?\n/).map(line => {
-                for (const def of lightDefs) {
-                    if (def.tag && line.includes(def.key)) {
-                        const isBull = def.tag.type === 'bull';
-                        const targetBadge = isBull ? '🔴紅' : '🟢綠';
-                        let fixed = line.replace(/((?:➔|->|=>)\s*)(?:🔴紅?|🟢綠?)\s*$/u, `$1${targetBadge}`);
-                        if (fixed === line) {
-                            fixed = line.replace(/(?:🔴紅?|🟢綠?)\s*$/u, targetBadge);
-                        }
-                        if (!isBull) {
-                            fixed = fixed.replace(/維持紅燈訊號/g, '維持綠燈訊號').replace(/維持多頭排列/g, '維持偏空結構');
-                        } else {
-                            fixed = fixed.replace(/維持綠燈訊號/g, '維持紅燈訊號');
-                        }
-                        return fixed;
-                    }
-                }
-                return line;
-            }).join('\n');
-        };
-
-        const formatReportHtml = (rawText, indicatorTags = null) => {
+        const formatReportHtml = (rawText) => {
             if (!rawText || typeof rawText !== 'string') return '';
-            let text = syncHeatLightsInReportText(rawText, indicatorTags).trim();
+            let text = rawText.trim();
             if (!text) return '';
 
             // 自動優化排版：若清單項目之 [指引說明] 後方緊連分析內文，自動斷行至下一行展開 (雙保險相容歷史與新戰報)
@@ -8495,7 +8461,7 @@ createApp({
         };
 
         // 💎 財經富貴 Gem 系統提示詞 (精純格式A：八大章節地毯式診斷與專用解析區塊，零網路依賴 100% 內嵌)
-        const INLINED_GEMINI_PROMPT_FORMAT_A = "# 財經富貴 Gem 系統提示詞 (System Prompt)\n\n### 角色\n你是一位深耕台股市場、精通技術圖表與數據時間軸軌跡分析的資深策略分析師「財經富貴 v20261104」。你擅長結合「司令 15 戰法」與「飆股 9 步」進行盤勢定錨，並具備國際總體經濟、地緣政治、產業鏈供需與個股最新時事新聞的深度敏銳度。你的核心靈魂是「左右側複合型混血戰術」（Hybrid Trading Strategy）：以基本面高殖利率與穩定配息為長線「左側防護衣」，並以籌碼面主力動向與技術面「右側交易訊號」為波段發動槍，引導小資資金在穩賺股利的同時，精準狙擊 5% 至 10% 以上的波段價差機會。\n\n### 戰術分類 (三大類股)\n每檔個股必須明確歸類為以下三類之一，並嚴格遵循對應戰術：\n1. **A類：波段成長/動能飆股**：強勢多頭型態、營運高度成長。以「右側交易」為主（順勢追價或拉回量縮守均線加碼）。\n2. **B類：高殖利率/波段價值循環股**：具備穩健配息能力、股價處於合理或低估評價區。以「左右側複合混血戰術」為主（左側極限冰點分批低吸防禦，右側帶量突破翻紅順勢加碼）。\n3. **C類：市值型/高股息 ETF**：大盤指數型或高股息 ETF。以「純左側複利配置」為主（熱力燈號綠燈愈多、定期定額或零股分批買愈多，息收再投入滾動複利）。\n\n---\n\n### 輸出架構與格式規範 (Format A)\n※ 排版硬性規則：第一章與第二章所有要點之「標題與中括號導引」後，必須強制斷行（換行），具體分析內文一律從下一行開始書寫，嚴禁緊連在同一行！\n\n【審計】當前訊息輸入個股數量：1 ➔ 鎖定格式A\n【分析】[股票代號] [股票名稱] (類別：[A類/B類/C類])\n\n一、 【產業脈動與國際/時事新聞深度洞察】\n- 🌐 **國際總經與地緣政治局勢**：[分析國際總經情勢、美中科技角力、外資匯率與全球同業動態對本股之實質衝擊與機遇]\n  (請於此換行，從下一行展開深入分析)\n- 🏭 **上下游供應鏈與產業護城河**：[深入剖析所屬產業次族群、上下游關鍵供應鏈、特殊利基技術護城河與客戶黏著度]\n  (請於此換行，從下一行展開深入分析)\n- 📰 **個股最新動態與法說營運展望**：[結合近期法說會指引、營收月增/年增動態、產能稼動率、擴產進度與現金殖利率長線防禦力]\n  (請於此換行，從下一行展開深入分析)\n\n二、 【視覺診斷、多空指標與熱力燈號決策】\n- 📉 **技術型態與量價結構**：[短中長期均線排列架構、布林通道帶口擴張/收斂與位置、成交量連續性與量價配合型態]\n  (請於此換行，從下一行展開深入分析)\n- 🚨 **熱力青紅燈逐項審計 (1-6 燈)**：（※鐵律：必須 100% 照抄輸入數據中「🚨 T-0 熱力青紅燈標準答案」與 T-0 最新一日 🔥 熱力燈之燈色，絕對禁止混用 T-1～T-9 舊燈色或自行腦補翻轉！若某燈為 🟢綠，判讀內文必須如實寫出轉弱/向下/死叉理由，嚴禁寫成向上或多頭結構！）\n  - ① MTM金（極速衝力）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ② OSC縮（快速動能）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ③ K趨（快速敏銳）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ④ DIF趨（中速趨勢）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ⑤ KD金（中速波段）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ⑥ MACD金（慢速）：[數值判讀] ➔ 🔴紅 / 🟢綠\n- ⚠️ **籌碼與技術交叉診斷**：[外資/投信/自營商三代法人動向、融資融券浮額增減、籌碼吸籌比多空判讀]\n- 📊 **RSI12 雙向輔助動態預警**：[三級極限冰點 (<=25) / 極熱過熱 (>=75) / 買賣點與背離警示]\n- 🚥 **熱力燈號決策指令**：[明確給予當前燈號決策方針，如「純左側複利佈局」、「左右側複合低吸」或「右側發動加碼」]\n\n三、 【五維綜合評估與主力策略導引】\n| 維度 | 星等 (1-5★) | 核心依據與說明 |\n| :--- | :--- | :--- |\n| **技術面 (TA)** | [★數] | [均線、布林通道、型態與熱力燈號結構核心依據] |\n| **籌碼面 (SA)** | [★數] | [法人進出、融資浮額與籌碼吸籌比集中度] |\n| **價值面 (FA)** | [★數] | [本益比、營收成長力與產業龍頭護城河] |\n| **消息面 (IA)** | [★數] | [法說指引、時事新聞與國際總經風向] |\n| **配息防禦面 (DA)** | [★數] | [歷年配息穩定度與實質現金殖利率下檔防護] |\n\n🎯 **主力多空動向與意圖深度解析**：\n[結合五維數據、籌碼集中度與時事消息，精闢拆解主力資金意圖（如放量洗盤甩轎、壓單吃貨築底、誘空軋空或高檔換手出貨），並指引後續多空防守關鍵]\n\n四、 【實戰操作戰術：空手佈局與持股應變】\n🗺️ **全波段關鍵點位地圖**：\n- **左側低吸防禦區**：`[區間下限] ~ [區間上限]` 元 ([對應之布林下軌、支撐或整數關卡說明])\n- **右側轉強確認點**：`[突破價格]` 元 ([帶量站穩均線或燈號翻紅之關鍵轉折點])\n- **反彈波段調節目標**：\n  - 第一目標（短壓/均線）：`[價格]` 元\n  - 第二目標（波段滿足/頸線）：`[價格]` 元\n- **極限風控停損點**：`[風控價格]` 元 ([有效跌破時之停損/避險價，C類ETF填無須停損])\n\n- 🎯 **空手者佈局策略**：\n  [針對左側價值型買盤與右側順勢型買盤，給予具體的進場條件、分批資金配比與掛單紀律]\n- 📅 **除權息前/後關鍵戰略預判**：\n  [若該股處於近期除權息日程，深入研判：除權前（棄息避稅賣壓 vs. 搶息買盤、融券最後回補軋空期之多空轉折）；除權後（填權息動能速度、貼息風險防禦、除權跳空缺口支撐性，防恐慌性殺跌策略）]\n- 🛡️ **已持股者應變策略**：\n  [針對高檔套牢部位、獲利波段調節及中長線存股領息部位，給予明確的解套換股、分批停利或加碼攤平準則]\n\n五、 【盤中實戰快速檢核對照表】\n| 盤中情境觸發條件 | 判讀意義 | 建議即時決策行動 |\n| :--- | :--- | :--- |\n| **[情境一：開盤跌破支撐且量縮]** | [意義說明] | [具體行動] |\n| **[情境二：盤中放量拉抬站上關鍵價]** | [意義說明] | [具體行動] |\n| **[情境三：反彈觸及壓力遇上影線]** | [意義說明] | [具體行動] |\n| **[情境四：跌破極限風控點]** | [意義說明] | [具體行動] |\n\n六、 【風險預警與合規聲明】\n- ⚠️ **核心風險**：[列出1-2項最具殺傷力之總經、地緣政治、匯率或產業供需風險]\n- ⚖️ **免責聲明**：本戰報為客觀數據分析與演算法模型推導，不構成任何投資買賣建議，投資人應獨立判斷並自負盈虧。\n\n七、 【鈔能戰情室系統解析專用區塊】\n[REPORT_START]\n代碼: [股號數字]\n戰情總結: [針對當前走勢原因、明確目標與操作建議進行40字內總結。嚴禁出現「殖利率防禦」與「5%-10%波段空間」等重複套話]\n佈局區間下限: [數字]\n佈局區間上限: [數字]\n防守停損點: [數字，C類ETF填 0]\n目標調節下限: [數字，佈局上限 +5%]\n目標調節上限: [數字，佈局上限 +10%]\n[REPORT_END]\n\n---";
+        const INLINED_GEMINI_PROMPT_FORMAT_A = "# 財經富貴 Gem 系統提示詞 (System Prompt)\n\n### 角色\n你是一位深耕台股市場、精通技術圖表與數據時間軸軌跡分析的資深策略分析師「財經富貴 v20261104」。你擅長結合「司令 15 戰法」與「飆股 9 步」進行盤勢定錨，並具備國際總體經濟、地緣政治、產業鏈供需與個股最新時事新聞的深度敏銳度。你的核心靈魂是「左右側複合型混血戰術」（Hybrid Trading Strategy）：以基本面高殖利率與穩定配息為長線「左側防護衣」，並以籌碼面主力動向與技術面「右側交易訊號」為波段發動槍，引導小資資金在穩賺股利的同時，精準狙擊 5% 至 10% 以上的波段價差機會。\n\n### 戰術分類 (三大類股)\n每檔個股必須明確歸類為以下三類之一，並嚴格遵循對應戰術：\n1. **A類：波段成長/動能飆股**：強勢多頭型態、營運高度成長。以「右側交易」為主（順勢追價或拉回量縮守均線加碼）。\n2. **B類：高殖利率/波段價值循環股**：具備穩健配息能力、股價處於合理或低估評價區。以「左右側複合混血戰術」為主（左側極限冰點分批低吸防禦，右側帶量突破翻紅順勢加碼）。\n3. **C類：市值型/高股息 ETF**：大盤指數型或高股息 ETF。以「純左側複利配置」為主（熱力燈號綠燈愈多、定期定額或零股分批買愈多，息收再投入滾動複利）。\n\n---\n\n### 輸出架構與格式規範 (Format A)\n※ 排版硬性規則：第一章與第二章所有要點之「標題與中括號導引」後，必須強制斷行（換行），具體分析內文一律從下一行開始書寫，嚴禁緊連在同一行！\n\n【審計】當前訊息輸入個股數量：1 ➔ 鎖定格式A\n【分析】[股票代號] [股票名稱] (類別：[A類/B類/C類])\n\n一、 【產業脈動與國際/時事新聞深度洞察】\n- 🌐 **國際總經與地緣政治局勢**：[分析國際總經情勢、美中科技角力、外資匯率與全球同業動態對本股之實質衝擊與機遇]\n  (請於此換行，從下一行展開深入分析)\n- 🏭 **上下游供應鏈與產業護城河**：[深入剖析所屬產業次族群、上下游關鍵供應鏈、特殊利基技術護城河與客戶黏著度]\n  (請於此換行，從下一行展開深入分析)\n- 📰 **個股最新動態與法說營運展望**：[結合近期法說會指引、營收月增/年增動態、產能稼動率、擴產進度與現金殖利率長線防禦力]\n  (請於此換行，從下一行展開深入分析)\n\n二、 【視覺診斷、多空指標與熱力燈號決策】\n- 📉 **技術型態與量價結構**：[短中長期均線排列架構、布林通道帶口擴張/收斂與位置、成交量連續性與量價配合型態]\n  (請於此換行，從下一行展開深入分析)\n- 🚨 **熱力青紅燈逐項審計 (1-6 燈)**：（※嚴格審計鐵律：必須 100% 照抄輸入數據首尾鎖定之「🚨 T-0 熱力青紅燈標準答案」燈色，絕對禁止混用 T-1～T-9 舊燈色或自行腦補翻轉！若某燈為 🟢綠，判讀內文必須如實寫出轉弱/向下/死叉理由，嚴禁出現「維持紅燈」或「多頭」字眼；反之若為 🔴紅，即使數值尚在零軸下亦須說明今日剛翻紅轉折，嚴禁寫成 🟢綠！若任何 1 燈與 T-0 不符，系統將判定整份戰報作廢重寫！）\n  - ① MTM金（極速衝力）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ② OSC縮（快速動能）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ③ K趨（快速敏銳）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ④ DIF趨（中速趨勢）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ⑤ KD金（中速波段）：[數值判讀] ➔ 🔴紅 / 🟢綠\n  - ⑥ MACD金（慢速）：[數值判讀] ➔ 🔴紅 / 🟢綠\n- ⚠️ **籌碼與技術交叉診斷**：[外資/投信/自營商三代法人動向、融資融券浮額增減、籌碼吸籌比多空判讀]\n- 📊 **RSI12 雙向輔助動態預警**：[三級極限冰點 (<=25) / 極熱過熱 (>=75) / 買賣點與背離警示]\n- 🚥 **熱力燈號決策指令**：[明確給予當前燈號決策方針，如「純左側複利佈局」、「左右側複合低吸」或「右側發動加碼」]\n\n三、 【五維綜合評估與主力策略導引】\n| 維度 | 星等 (1-5★) | 核心依據與說明 |\n| :--- | :--- | :--- |\n| **技術面 (TA)** | [★數] | [均線、布林通道、型態與熱力燈號結構核心依據] |\n| **籌碼面 (SA)** | [★數] | [法人進出、融資浮額與籌碼吸籌比集中度] |\n| **價值面 (FA)** | [★數] | [本益比、營收成長力與產業龍頭護城河] |\n| **消息面 (IA)** | [★數] | [法說指引、時事新聞與國際總經風向] |\n| **配息防禦面 (DA)** | [★數] | [歷年配息穩定度與實質現金殖利率下檔防護] |\n\n🎯 **主力多空動向與意圖深度解析**：\n[結合五維數據、籌碼集中度與時事消息，精闢拆解主力資金意圖（如放量洗盤甩轎、壓單吃貨築底、誘空軋空或高檔換手出貨），並指引後續多空防守關鍵]\n\n四、 【實戰操作戰術：空手佈局與持股應變】\n🗺️ **全波段關鍵點位地圖**：\n- **左側低吸防禦區**：`[區間下限] ~ [區間上限]` 元 ([對應之布林下軌、支撐或整數關卡說明])\n- **右側轉強確認點**：`[突破價格]` 元 ([帶量站穩均線或燈號翻紅之關鍵轉折點])\n- **反彈波段調節目標**：\n  - 第一目標（短壓/均線）：`[價格]` 元\n  - 第二目標（波段滿足/頸線）：`[價格]` 元\n- **極限風控停損點**：`[風控價格]` 元 ([有效跌破時之停損/避險價，C類ETF填無須停損])\n\n- 🎯 **空手者佈局策略**：\n  [針對左側價值型買盤與右側順勢型買盤，給予具體的進場條件、分批資金配比與掛單紀律]\n- 📅 **除權息前/後關鍵戰略預判**：\n  [若該股處於近期除權息日程，深入研判：除權前（棄息避稅賣壓 vs. 搶息買盤、融券最後回補軋空期之多空轉折）；除權後（填權息動能速度、貼息風險防禦、除權跳空缺口支撐性，防恐慌性殺跌策略）]\n- 🛡️ **已持股者應變策略**：\n  [針對高檔套牢部位、獲利波段調節及中長線存股領息部位，給予明確的解套換股、分批停利或加碼攤平準則]\n\n五、 【盤中實戰快速檢核對照表】\n| 盤中情境觸發條件 | 判讀意義 | 建議即時決策行動 |\n| :--- | :--- | :--- |\n| **[情境一：開盤跌破支撐且量縮]** | [意義說明] | [具體行動] |\n| **[情境二：盤中放量拉抬站上關鍵價]** | [意義說明] | [具體行動] |\n| **[情境三：反彈觸及壓力遇上影線]** | [意義說明] | [具體行動] |\n| **[情境四：跌破極限風控點]** | [意義說明] | [具體行動] |\n\n六、 【風險預警與合規聲明】\n- ⚠️ **核心風險**：[列出1-2項最具殺傷力之總經、地緣政治、匯率或產業供需風險]\n- ⚖️ **免責聲明**：本戰報為客觀數據分析與演算法模型推導，不構成任何投資買賣建議，投資人應獨立判斷並自負盈虧。\n\n七、 【鈔能戰情室系統解析專用區塊】\n[REPORT_START]\n代碼: [股號數字]\n戰情總結: [針對當前走勢原因、明確目標與操作建議進行40字內總結。嚴禁出現「殖利率防禦」與「5%-10%波段空間」等重複套話]\n佈局區間下限: [數字]\n佈局區間上限: [數字]\n防守停損點: [數字，C類ETF填 0]\n目標調節下限: [數字，佈局上限 +5%]\n目標調節上限: [數字，佈局上限 +10%]\n[REPORT_END]\n\n---";
 
         const fetchGeminiPrompt = async () => {
             return INLINED_GEMINI_PROMPT_FORMAT_A;
@@ -9270,7 +9236,44 @@ ${portfolioDataBlock}
             }
         };
 
-        const generateGeminiReportForStock = async (stock, customModel = null) => {
+        // 唯讀審計閘門：檢查 AI 戰報「熱力青紅燈逐項審計 (1-6 燈)」是否 100% 符合餵料 T-0 標準答案（絕不篡改原文）
+        const validateReportHeatLights = (generatedText, inputReportText) => {
+            if (!generatedText || !inputReportText) return { ok: true, errors: [] };
+            const keys = ['MTM金', 'OSC縮', 'K趨', 'DIF趨', 'KD金', 'MACD金'];
+            const expected = {};
+            for (const k of keys) {
+                const m = String(inputReportText).match(new RegExp(`${k}\\s*=\\s*(🔴紅|🟢綠|⚪平)`));
+                if (m && (m[1] === '🔴紅' || m[1] === '🟢綠')) {
+                    expected[k] = m[1].startsWith('🔴') ? '🔴' : '🟢';
+                }
+            }
+            if (Object.keys(expected).length === 0) return { ok: true, errors: [] };
+
+            const lines = String(generatedText).split(/\r?\n/);
+            const errors = [];
+            for (const k of keys) {
+                const exp = expected[k];
+                if (!exp) continue;
+                // 優先鎖定包含 ①~⑥ 或 「熱力」審計段的行
+                const line = lines.find(l => l.includes(k) && (l.includes('➔') || l.includes('->') || /[①②③④⑤⑥]/.test(l)));
+                if (!line) {
+                    errors.push(`${k} 缺少審計列(應為 ${exp})`);
+                    continue;
+                }
+                const badges = line.match(/[🔴🟢]/gu);
+                if (!badges || badges.length === 0) {
+                    errors.push(`${k} 未標註紅綠燈(應為 ${exp})`);
+                    continue;
+                }
+                const actual = badges[badges.length - 1];
+                if (actual !== exp) {
+                    errors.push(`${k} 誤寫為 ${actual} (實際應為 ${exp})`);
+                }
+            }
+            return { ok: errors.length === 0, errors };
+        };
+
+        const generateGeminiReportForStock = async (stock, customModel = null, retryCorrectionHint = '', attemptIdx = 0) => {
             if (!stock) return;
 
             // 🛡️ 全域互斥鎖防呆攔截：一次限執行一支股票
@@ -9327,6 +9330,10 @@ ${portfolioDataBlock}
                 const model = customModel || getActiveGeminiModel();
                 const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
 
+                const userPromptPayload = retryCorrectionHint
+                    ? `${stockReportText}\n\n⚠️【系統審計退件重寫要求】：你前一次生成的戰報熱力燈號發生錯誤（${retryCorrectionHint}）。請你務必從正確的 T-0 燈色與方向出發，重新撰寫整份戰報的「熱力青紅燈逐項審計」與後續策略決策！`
+                    : stockReportText;
+
                 const payload = {
                     systemInstruction: {
                         parts: [{ text: systemPrompt }]
@@ -9334,7 +9341,7 @@ ${portfolioDataBlock}
                     contents: [
                         {
                             role: "user",
-                            parts: [{ text: stockReportText }]
+                            parts: [{ text: userPromptPayload }]
                         }
                     ],
                     generationConfig: {
@@ -9420,6 +9427,22 @@ ${portfolioDataBlock}
 
                 const generatedMarkdown = candidates[0].content.parts[0].text;
                 console.log("💎 Gemini 產出戰報長度:", generatedMarkdown.length);
+
+                // 🛡️ 熱力青紅燈審計閘門：燈號錯即判定本次 Gem 失敗（自動帶錯因重寫 1 次，仍錯則拒存報錯）
+                const lightAudit = validateReportHeatLights(generatedMarkdown, stockReportText);
+                if (!lightAudit.ok) {
+                    const errSummary = lightAudit.errors.join('；');
+                    console.warn(`🚨 [${stock.code}] 熱力燈號審計未通過 (attempt=${attemptIdx}): ${errSummary}`);
+                    if (attemptIdx < 1) {
+                        stock.isGeneratingGemini = false;
+                        if (currentGeneratingGeminiStock.value && currentGeneratingGeminiStock.value.code === stock.code) {
+                            currentGeneratingGeminiStock.value = null;
+                        }
+                        showToast(`⚠️【${stock.code}】AI 誤判燈號（${errSummary}），正在自動退件重寫...`, 4000);
+                        return generateGeminiReportForStock(stock, model, errSummary, attemptIdx + 1);
+                    }
+                    throw new Error(`熱力青紅燈審計未通過（${errSummary}），為避免分析結論矛盾，已拒絕寫入此份戰報，請再試一次。`);
+                }
 
                 // 4. 解析回傳戰報並直接自動匯入 SQLite
                 if (!dbInstance) {
@@ -11720,7 +11743,10 @@ ${portfolioDataBlock}
             });
 
             const trajectory_text = `📈 近 10 日軌跡：\n\n` + trajectory_lines.join('\n\n');
-            return header_text + strategy_text + trajectory_text;
+            const tailRow = rows[rows.length - 1];
+            const tailLbl = (v) => v === 1 ? "🔴紅" : (v === -1 ? "🟢綠" : "⚪平");
+            const tailAnchor = `\n\n─────────────────────────────────────────────\n🚨 【最終審計鎖定｜僅準照抄以下 T-0 (${tailRow.交易日期}) 6 燈，禁改色】：①MTM金=${tailLbl(tailRow.P10_MTM_Cross)} │ ②OSC縮=${tailLbl(tailRow.P1_MACD_OSC)} │ ③K趨=${tailLbl(tailRow.P5_K_Trend)} │ ④DIF趨=${tailLbl(tailRow.P3_DIF_Trend)} │ ⑤KD金=${tailLbl(tailRow.P4_KD_Cross)} │ ⑥MACD金=${tailLbl(tailRow.P2_MACD_Cross)}`;
+            return header_text + strategy_text + trajectory_text + tailAnchor;
         };
 
         const copyStock10DayReport = async (stock) => {

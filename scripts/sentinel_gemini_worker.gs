@@ -3,7 +3,7 @@
  * 💎 台股戰情室 — 富貴 Gem 雲端智慧戰報實體清單循環推導機
  * (Transactional Manifest Loop Worker for Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 📌 對應版本：v2.20261211.02 (全域專題與個股戰報大合流一體化版)
+ * 📌 對應版本：v2.20261211.03 (全域專題與個股戰報大合流一體化版)
  * 🚀 特色：全域四大專題（美股/台股/ETF/總經）與個股戰報大合流批次派工、GAS背景循序推導、儀表板即時進度推進與雙重落地
  * 🕒 更新日期：2026-12-11
  * 🎯 架構特色：股票代號 + 券商多帳戶獨立體系 & 專題戰報真實新聞數據論證與文末來源溯源 (含標題強制換行)
@@ -487,8 +487,12 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
 
       validStocksInBatch.push(stock);
 
+      const userPromptText = stock.lightErrorHint
+        ? (stock.reportText + "\n\n⚠️【系統審計退件重寫要求】：你前一次生成的戰報熱力燈號發生錯誤（" + stock.lightErrorHint + "）。請務必從正確的 T-0 燈色與方向出發，重新撰寫整份戰報的熱力燈審計與後續決策！")
+        : stock.reportText;
+
       const payload = {
-        contents: [{ role: "user", parts: [{ text: stock.reportText }] }]
+        contents: [{ role: "user", parts: [{ text: userPromptText }] }]
       };
       if (stock.systemPrompt) {
         payload.systemInstruction = { parts: [{ text: stock.systemPrompt }] };
@@ -568,6 +572,23 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
               stock.error = "戰報內容不完整: " + validation.reason;
               stock.retryCount = (stock.retryCount || 0) + 1;
               logToDrive("⚠️ [" + stock.code + " " + stock.name + "] 戰報不完整 (" + validation.reason + ")，放棄存檔並註記 failed，等待下次觸發");
+              continue;
+            }
+
+            // 🛡️ 熱力青紅燈嚴格審計閘門：燈號錯誤 = Gem 失敗，絕不存入錯誤戰報並自動帶錯因重試
+            const lightAudit = validateReportHeatLightsGs(generatedText, stock.reportText);
+            if (!lightAudit.ok) {
+              const lightErr = lightAudit.errors.join("；");
+              stock.retryCount = (stock.retryCount || 0) + 1;
+              if (stock.retryCount < MAX_RETRY_COUNT) {
+                stock.status = "pending";
+                stock.lightErrorHint = lightErr;
+                logToDrive("⚠️ [" + stock.code + " " + stock.name + "] 熱力燈審計未通過 (" + lightErr + ")，退件重寫 (第 " + stock.retryCount + " 次)");
+              } else {
+                stock.status = "failed";
+                stock.error = "熱力燈審計未通過: " + lightErr;
+                logToDrive("❌ [" + stock.code + " " + stock.name + "] 熱力燈審計連續失敗 (" + lightErr + ")，放棄存檔並註記 failed");
+              }
               continue;
             }
 
@@ -994,6 +1015,51 @@ function callGeminiApi(apiKey, model, systemPrompt, userContent) {
  * 🛡️ 審核戰報內容之【系統解析專用區塊】格式是否完整
  * 必須完整包含 [REPORT_START] 與 [REPORT_END] 邊界，且 7 大欄位全數具備 (防腰斬截斷)
  */
+// 🛡️ 唯讀審計閘門：檢查 AI 戰報「熱力青紅燈逐項審計 (1-6 燈)」是否 100% 符合餵料 T-0 標準答案
+function validateReportHeatLightsGs(generatedText, inputReportText) {
+  if (!generatedText || !inputReportText) return { ok: true, errors: [] };
+  const keys = ["MTM金", "OSC縮", "K趨", "DIF趨", "KD金", "MACD金"];
+  const expected = {};
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const m = String(inputReportText).match(new RegExp(k + "\\s*=\\s*(🔴紅|🟢綠|⚪平)"));
+    if (m && (m[1] === "🔴紅" || m[1] === "🟢綠")) {
+      expected[k] = m[1].indexOf("🔴") === 0 ? "🔴" : "🟢";
+    }
+  }
+  if (Object.keys(expected).length === 0) return { ok: true, errors: [] };
+
+  const lines = String(generatedText).split(/\r?\n/);
+  const errors = [];
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    const exp = expected[k];
+    if (!exp) continue;
+    let targetLine = null;
+    for (let j = 0; j < lines.length; j++) {
+      const l = lines[j];
+      if (l.indexOf(k) !== -1 && (l.indexOf("➔") !== -1 || l.indexOf("->") !== -1 || /[①②③④⑤⑥]/.test(l))) {
+        targetLine = l;
+        break;
+      }
+    }
+    if (!targetLine) {
+      errors.push(k + " 缺少審計列(應為 " + exp + ")");
+      continue;
+    }
+    const badges = targetLine.match(/[🔴🟢]/g);
+    if (!badges || badges.length === 0) {
+      errors.push(k + " 未標註紅綠燈(應為 " + exp + ")");
+      continue;
+    }
+    const actual = badges[badges.length - 1];
+    if (actual !== exp) {
+      errors.push(k + " 誤寫為 " + actual + " (實際應為 " + exp + ")");
+    }
+  }
+  return { ok: errors.length === 0, errors: errors };
+}
+
 function isStrategyReportComplete(parsed, rawText) {
   if (!rawText || typeof rawText !== "string") {
     return { ok: false, reason: "戰報原始文本為空" };
