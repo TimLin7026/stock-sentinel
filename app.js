@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261211.03');
+        const appVersion = ref('v2.20261211.04');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -3751,13 +3751,12 @@ createApp({
                 }
             });
 
-            // 🔥 專屬針對青紅燈 Heatmap：透過 ZRender 像素轉換 + requestAnimationFrame 節流單向廣播 (鎖定保護，絕不回打)
+            // 🔥 專屬針對青紅燈 Heatmap：僅於青紅燈模式綁定具名 handler，絕不呼叫無差別 zr.off('mousemove') 以免誤殺 ECharts 原生查價十字線！
             const zr = chart.getZr();
-            if (zr) {
-                zr.off('mousemove');
-                zr.on('mousemove', (params) => {
+            if (zr && subOscTab.value === '青紅燈') {
+                const onHeatmapMouseMove = (params) => {
                     if (!isCrosshairEnabled.value || isCrosshairSyncing) return;
-                    if (subOscTab.value !== '青紅燈') return; // 非青紅燈時已有 echarts.connect，絕不重複派發！
+                    if (subOscTab.value !== '青紅燈') return; // 非青紅燈時交由 ECharts 原生處理
 
                     if (crosshairRafId) cancelAnimationFrame(crosshairRafId);
                     crosshairRafId = requestAnimationFrame(() => {
@@ -3790,10 +3789,15 @@ createApp({
                             }
                         }
                     });
-                });
+                };
+                zr.on('mousemove', onHeatmapMouseMove);
             }
 
             const activeCharts = Object.values(chartInstances).filter(Boolean);
+            const prevGroup = activeCharts.find(c => c && c.group)?.group;
+            if (prevGroup) {
+                try { echarts.disconnect(prevGroup); } catch(e) {}
+            }
             echarts.connect(activeCharts);
         };
 
