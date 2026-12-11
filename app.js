@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261211.01');
+        const appVersion = ref('v2.20261211.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -6881,7 +6881,8 @@ createApp({
 
         const copyFullReportText = async () => {
             if (!currentReportStock.value) return;
-            const text = currentReportStock.value.fullStrategyContent || currentReportStock.value.summaryText || '';
+            const rawText = currentReportStock.value.fullStrategyContent || currentReportStock.value.summaryText || '';
+            const text = syncHeatLightsInReportText(rawText, currentReportStock.value.indicatorTags);
             if (!text) {
                 alert("⚠️ 暫無完整戰情報告內容可複製。");
                 return;
@@ -7132,9 +7133,42 @@ createApp({
             return formatReportHtml(text);
         };
 
-        const formatReportHtml = (rawText) => {
+        // 確定性校準個股戰報內的「熱力青紅燈逐項審計 (1-6 燈)」：100% 強制對齊卡片當日真實燈色，杜絕 LLM 幻覺
+        const syncHeatLightsInReportText = (rawText, indicatorTags) => {
+            if (!rawText || typeof rawText !== 'string') return rawText || '';
+            if (!Array.isArray(indicatorTags) || indicatorTags.length < 6) return rawText;
+            const lightDefs = [
+                { key: 'MTM金', tag: indicatorTags[0] },
+                { key: 'OSC縮', tag: indicatorTags[1] },
+                { key: 'K趨', tag: indicatorTags[2] },
+                { key: 'DIF趨', tag: indicatorTags[3] },
+                { key: 'KD金', tag: indicatorTags[4] },
+                { key: 'MACD金', tag: indicatorTags[5] }
+            ];
+            return rawText.split(/\r?\n/).map(line => {
+                for (const def of lightDefs) {
+                    if (def.tag && line.includes(def.key)) {
+                        const isBull = def.tag.type === 'bull';
+                        const targetBadge = isBull ? '🔴紅' : '🟢綠';
+                        let fixed = line.replace(/((?:➔|->|=>)\s*)(?:🔴紅?|🟢綠?)\s*$/u, `$1${targetBadge}`);
+                        if (fixed === line) {
+                            fixed = line.replace(/(?:🔴紅?|🟢綠?)\s*$/u, targetBadge);
+                        }
+                        if (!isBull) {
+                            fixed = fixed.replace(/維持紅燈訊號/g, '維持綠燈訊號').replace(/維持多頭排列/g, '維持偏空結構');
+                        } else {
+                            fixed = fixed.replace(/維持綠燈訊號/g, '維持紅燈訊號');
+                        }
+                        return fixed;
+                    }
+                }
+                return line;
+            }).join('\n');
+        };
+
+        const formatReportHtml = (rawText, indicatorTags = null) => {
             if (!rawText || typeof rawText !== 'string') return '';
-            let text = rawText.trim();
+            let text = syncHeatLightsInReportText(rawText, indicatorTags).trim();
             if (!text) return '';
 
             // 自動優化排版：若清單項目之 [指引說明] 後方緊連分析內文，自動斷行至下一行展開 (雙保險相容歷史與新戰報)

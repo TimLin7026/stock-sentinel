@@ -2459,7 +2459,7 @@
                         <!-- 智慧 HTML 渲染內容 -->
                         <div v-if="currentReportStock?.fullStrategyContent" 
                              class="report-markdown-body select-text space-y-1.5 leading-relaxed text-xs text-slate-700 dark:text-slate-300" 
-                             v-html="formatReportHtml(currentReportStock.fullStrategyContent)">
+                             v-html="formatReportHtml(currentReportStock.fullStrategyContent, currentReportStock.indicatorTags)">
                         </div>
                         <div v-else class="text-xs text-slate-400 py-6 text-center">
                             暫無完整戰情報告內文，可透過上方短評旁的「匯入戰報」貼入最新戰報。
@@ -4417,6 +4417,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261211.01"></script>
+    <script src="app.js?v=2.20261211.02"></script>
 </body>
 </html>
