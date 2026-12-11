@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-11 16:30:14",
+  "updatedAt": "2026-12-11 21:15:25",
   "count": 136,
   "items": [
     {
@@ -349,8 +349,8 @@
       "exDate": "2026-12-15",
       "daysLeft": 4,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.12,
+      "dividendYield": "單次 0.68%"
     },
     {
       "code": "00942B",
@@ -369,8 +369,8 @@
       "exDate": "2026-12-15",
       "daysLeft": 4,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.02,
+      "dividendYield": "單次 0.18%"
     },
     {
       "code": "00970B",
@@ -599,8 +599,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 5,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 1.35,
+      "dividendYield": "單次 3.60%"
     },
     {
       "code": "00890B",
