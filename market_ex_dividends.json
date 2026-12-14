@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-14 16:31:01",
-  "count": 115,
+  "updatedAt": "2026-12-14 21:16:17",
+  "count": 123,
   "items": [
     {
       "code": "2345",
@@ -263,6 +263,16 @@
       "dividendYield": "單次 4.04%"
     },
     {
+      "code": "00404A",
+      "name": "主動聯博動能50",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.3,
+      "dividendYield": "單次 4.03%"
+    },
+    {
       "code": "00687B",
       "name": "國泰20年美債",
       "market": "上櫃",
@@ -271,6 +281,16 @@
       "exType": "除息",
       "cashDividend": 0.0,
       "dividendYield": ""
+    },
+    {
+      "code": "00730",
+      "name": "富邦臺灣優質高息",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.12,
+      "dividendYield": "單次 0.47%"
     },
     {
       "code": "00740B",
@@ -449,8 +469,28 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.3,
+      "dividendYield": "單次 1.42%"
+    },
+    {
+      "code": "00900",
+      "name": "富邦特選高股息30",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.125,
+      "dividendYield": "單次 0.76%"
+    },
+    {
+      "code": "00915",
+      "name": "凱基優選高股息30",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.6,
+      "dividendYield": "單次 2.15%"
     },
     {
       "code": "00919",
@@ -459,8 +499,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 1.25,
+      "dividendYield": "單次 4.72%"
     },
     {
       "code": "00921",
@@ -479,8 +519,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 1.9,
+      "dividendYield": "單次 7.29%"
     },
     {
       "code": "00933B",
@@ -499,8 +539,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.4,
+      "dividendYield": "單次 1.61%"
     },
     {
       "code": "00937B",
@@ -529,8 +569,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.109,
+      "dividendYield": "單次 0.60%"
     },
     {
       "code": "00945B",
@@ -539,8 +579,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.097,
+      "dividendYield": "單次 0.67%"
     },
     {
       "code": "00948B",
@@ -551,6 +591,16 @@
       "exType": "除息",
       "cashDividend": 0.0,
       "dividendYield": ""
+    },
+    {
+      "code": "00952",
+      "name": "凱基台灣AI50",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.12,
+      "dividendYield": "單次 0.93%"
     },
     {
       "code": "00955",
@@ -579,8 +629,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.06,
+      "dividendYield": "單次 0.52%"
     },
     {
       "code": "00963",
@@ -589,8 +639,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.1,
+      "dividendYield": "單次 0.83%"
     },
     {
       "code": "00964",
@@ -599,8 +649,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.08,
+      "dividendYield": "單次 0.62%"
     },
     {
       "code": "00971",
@@ -609,8 +659,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 1.0,
+      "dividendYield": "單次 6.01%"
     },
     {
       "code": "00972",
@@ -619,8 +669,18 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.22,
+      "dividendYield": "單次 0.99%"
+    },
+    {
+      "code": "009802",
+      "name": "富邦旗艦50",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.189,
+      "dividendYield": "單次 1.25%"
     },
     {
       "code": "009803",
@@ -629,8 +689,18 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.19,
+      "dividendYield": "單次 1.16%"
+    },
+    {
+      "code": "009809",
+      "name": "富邦淨零ESG50",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.215,
+      "dividendYield": "單次 1.45%"
     },
     {
       "code": "00980D",
@@ -659,8 +729,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.16,
+      "dividendYield": "單次 0.80%"
     },
     {
       "code": "00981D",
@@ -679,8 +749,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.082,
+      "dividendYield": "單次 0.74%"
     },
     {
       "code": "00982B",
@@ -701,6 +771,16 @@
       "exType": "息",
       "cashDividend": 0.052,
       "dividendYield": "單次 0.54%"
+    },
+    {
+      "code": "00983D",
+      "name": "主動富邦複合收益",
+      "market": "上市",
+      "exDate": "2026-12-16",
+      "daysLeft": 2,
+      "exType": "息",
+      "cashDividend": 0.061,
+      "dividendYield": "單次 0.61%"
     },
     {
       "code": "00985D",
@@ -729,8 +809,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.074,
+      "dividendYield": "單次 0.48%"
     },
     {
       "code": "00992B",
@@ -749,8 +829,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.132,
+      "dividendYield": "單次 1.64%"
     },
     {
       "code": "00710B",
