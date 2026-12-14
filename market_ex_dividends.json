@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-14 14:50:45",
-  "count": 123,
+  "updatedAt": "2026-12-14 16:31:01",
+  "count": 115,
   "items": [
     {
       "code": "2345",
@@ -90,7 +90,7 @@
       "daysLeft": -4,
       "exType": "息",
       "cashDividend": 0.06,
-      "dividendYield": "單次 0.55%"
+      "dividendYield": "單次 0.54%"
     },
     {
       "code": "2330",
@@ -263,32 +263,12 @@
       "dividendYield": "單次 4.04%"
     },
     {
-      "code": "00404A",
-      "name": "主動聯博動能50",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
       "code": "00687B",
       "name": "國泰20年美債",
       "market": "上櫃",
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "除息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00730",
-      "name": "富邦臺灣優質高息",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
       "cashDividend": 0.0,
       "dividendYield": ""
     },
@@ -473,26 +453,6 @@
       "dividendYield": ""
     },
     {
-      "code": "00900",
-      "name": "富邦特選高股息30",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00915",
-      "name": "凱基優選高股息30",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
       "code": "00919",
       "name": "群益台灣精選高息",
       "market": "上市",
@@ -593,16 +553,6 @@
       "dividendYield": ""
     },
     {
-      "code": "00952",
-      "name": "凱基台灣AI50",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
       "code": "00955",
       "name": "中信日本商社",
       "market": "上櫃",
@@ -673,28 +623,8 @@
       "dividendYield": ""
     },
     {
-      "code": "009802",
-      "name": "富邦旗艦50",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
       "code": "009803",
       "name": "玉山市值動能50",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "009809",
-      "name": "富邦淨零ESG50",
       "market": "上市",
       "exDate": "2026-12-16",
       "daysLeft": 2,
@@ -769,18 +699,8 @@
       "exDate": "2026-12-16",
       "daysLeft": 2,
       "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
-    },
-    {
-      "code": "00983D",
-      "name": "主動富邦複合收益",
-      "market": "上市",
-      "exDate": "2026-12-16",
-      "daysLeft": 2,
-      "exType": "息",
-      "cashDividend": 0.0,
-      "dividendYield": ""
+      "cashDividend": 0.052,
+      "dividendYield": "單次 0.54%"
     },
     {
       "code": "00985D",
