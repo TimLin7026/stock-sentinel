@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-16 14:49:31",
-  "count": 126,
+  "updatedAt": "2026-12-16 16:31:24",
+  "count": 125,
   "items": [
     {
       "code": "2646",
@@ -160,7 +160,7 @@
       "daysLeft": -2,
       "exType": "息",
       "cashDividend": 0.133,
-      "dividendYield": "單次 1.26%"
+      "dividendYield": "單次 1.25%"
     },
     {
       "code": "00936",
@@ -1141,16 +1141,6 @@
       "exType": "息",
       "cashDividend": 4.95238,
       "dividendYield": "7.00%"
-    },
-    {
-      "code": "5434",
-      "name": "崇越",
-      "market": "上市",
-      "exDate": "2026-12-23",
-      "daysLeft": 7,
-      "exType": "權",
-      "cashDividend": 0.0,
-      "dividendYield": "3.41%"
     },
     {
       "code": "6121",
