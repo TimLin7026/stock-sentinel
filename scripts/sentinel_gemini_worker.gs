@@ -3,7 +3,7 @@
  * 💎 台股戰情室 — 富貴 Gem 雲端智慧戰報實體清單循環推導機
  * (Transactional Manifest Loop Worker for Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 📌 對應版本：v2.20261216.01 (全域專題與個股戰報大合流一體化版)
+ * 📌 對應版本：v2.20261216.02 (全域專題與個股戰報大合流一體化版)
  * 🚀 特色：全域四大專題（美股/台股/ETF/總經）與個股戰報大合流批次派工、GAS背景循序推導、儀表板即時進度推進與雙重落地
  * 🕒 更新日期：2026-12-16
  * 🎯 架構特色：股票代號 + 券商多帳戶獨立體系 & 專題戰報真實新聞數據論證與文末來源溯源 (含標題強制換行)
@@ -25,6 +25,9 @@ const STATUS_FILE_NAME = "gem_batch_status.json";
 const MANIFEST_FILE_NAME = "gem_batch_manifest.json";
 const DEBUG_LOG_FILE_NAME = "gem_batch_debug.txt";
 const TOPIC_REPORTS_FILE_NAME = "sentinel_topic_reports.json";
+const ROOT_SYNC_FOLDER_NAME = "台股戰情室_雲端同步";
+const WORKER_SUBFOLDER_NAME = "Gem雲端派工";
+let _cachedWorkerFolder = null;
 
 const MAX_RETRY_COUNT = 3;             // 單檔遇忙碌最多重試 3 次
 const MAX_CONSECUTIVE_FAILURES = 3;   // 連續失敗 3 次即熔斷退出
@@ -47,7 +50,7 @@ function logToDrive(msg, isOverwrite) {
         file.setContent(file.getContentText() + line);
       }
     } else {
-      DriveApp.createFile(DEBUG_LOG_FILE_NAME, line, MimeType.PLAIN_TEXT);
+      createWorkerFile(DEBUG_LOG_FILE_NAME, line, MimeType.PLAIN_TEXT);
     }
   } catch (e) {
     Logger.log("logToDrive 異常: " + e.toString());
@@ -393,7 +396,7 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
     }
   } else {
     try {
-      batchDriveFile = DriveApp.createFile(BATCH_FILE_NAME, "[]", MimeType.PLAIN_TEXT);
+      batchDriveFile = createWorkerFile(BATCH_FILE_NAME, "[]", MimeType.PLAIN_TEXT);
     } catch (e) {
       logToDrive("⚠️ 建立 gem_strategy_batch.json 異常: " + e.toString());
     }
@@ -656,7 +659,7 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
     // 💾 1. 本批次處理完畢，將累積戰報全集寫入 gem_strategy_batch.json
     try {
       if (!batchDriveFile) {
-        batchDriveFile = getValidDriveFile(BATCH_FILE_NAME) || DriveApp.createFile(BATCH_FILE_NAME, "[]", MimeType.PLAIN_TEXT);
+        batchDriveFile = getValidDriveFile(BATCH_FILE_NAME) || createWorkerFile(BATCH_FILE_NAME, "[]", MimeType.PLAIN_TEXT);
       }
       batchDriveFile.setContent(JSON.stringify(accumulatedReports, null, 2));
     } catch (eWriteBatch) {
@@ -720,7 +723,53 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
 }
 
 /**
- * 取得指定名稱之最新有效檔案 (嚴格過濾垃圾桶，徹底免疫殭屍檔干擾)
+ * 取得或建立專屬歸檔資料夾 (台股戰情室_雲端同步 / Gem雲端派工)
+ */
+function getOrCreateWorkerFolder() {
+  if (_cachedWorkerFolder) return _cachedWorkerFolder;
+  let rootSyncFolder = null;
+  const rootFolders = DriveApp.getFoldersByName(ROOT_SYNC_FOLDER_NAME);
+  while (rootFolders.hasNext()) {
+    const f = rootFolders.next();
+    if (!f.isTrashed()) {
+      rootSyncFolder = f;
+      break;
+    }
+  }
+  if (!rootSyncFolder) {
+    rootSyncFolder = DriveApp.createFolder(ROOT_SYNC_FOLDER_NAME);
+  }
+
+  let workerFolder = null;
+  const subFolders = rootSyncFolder.getFoldersByName(WORKER_SUBFOLDER_NAME);
+  while (subFolders.hasNext()) {
+    const sf = subFolders.next();
+    if (!sf.isTrashed()) {
+      workerFolder = sf;
+      break;
+    }
+  }
+  if (!workerFolder) {
+    workerFolder = rootSyncFolder.createFolder(WORKER_SUBFOLDER_NAME);
+  }
+  _cachedWorkerFolder = workerFolder;
+  return workerFolder;
+}
+
+/**
+ * 於專屬資料夾內建立檔案，避免散落於 Google Drive 根目錄
+ */
+function createWorkerFile(fileName, content, mimeType) {
+  try {
+    const folder = getOrCreateWorkerFolder();
+    return folder.createFile(fileName, content, mimeType || MimeType.PLAIN_TEXT);
+  } catch (e) {
+    return DriveApp.createFile(fileName, content, mimeType || MimeType.PLAIN_TEXT);
+  }
+}
+
+/**
+ * 取得指定名稱之最新有效檔案 (嚴格過濾垃圾桶、清理重複並自動歸檔至 Gem雲端派工 資料夾)
  */
 function getValidDriveFile(fileName) {
   try {
@@ -745,6 +794,25 @@ function getValidDriveFile(fileName) {
     // 將多餘的非垃圾桶重複同名檔案清理，保持唯一直屬檔案
     for (let i = 0; i < trashedOrOld.length; i++) {
       try { trashedOrOld[i].setTrashed(true); } catch (e) {}
+    }
+
+    // 自動無痛搬家：若檔案尚不在 Gem雲端派工 資料夾內，自動搬入歸檔
+    if (latestFile) {
+      try {
+        const workerFolder = getOrCreateWorkerFolder();
+        const targetId = workerFolder.getId();
+        let inTarget = false;
+        const parents = latestFile.getParents();
+        while (parents.hasNext()) {
+          if (parents.next().getId() === targetId) {
+            inTarget = true;
+            break;
+          }
+        }
+        if (!inTarget) {
+          latestFile.moveTo(workerFolder);
+        }
+      } catch (eMove) {}
     }
 
     return latestFile;
@@ -778,7 +846,7 @@ function saveTopicReportsToCloudDrive(topicData) {
   if (file) {
     file.setContent(jsonStr);
   } else {
-    DriveApp.createFile(TOPIC_REPORTS_FILE_NAME, jsonStr, MimeType.PLAIN_TEXT);
+    createWorkerFile(TOPIC_REPORTS_FILE_NAME, jsonStr, MimeType.PLAIN_TEXT);
   }
 }
 
@@ -892,7 +960,7 @@ function saveManifestToCloudDrive(manifestData) {
   if (file) {
     file.setContent(jsonStr);
   } else {
-    DriveApp.createFile(MANIFEST_FILE_NAME, jsonStr, MimeType.PLAIN_TEXT);
+    createWorkerFile(MANIFEST_FILE_NAME, jsonStr, MimeType.PLAIN_TEXT);
   }
 }
 
@@ -914,7 +982,7 @@ function appendReportToCloudDrive(reportData) {
     file.setContent(JSON.stringify(batchList, null, 2));
   } else {
     batchList.push(reportData);
-    DriveApp.createFile(BATCH_FILE_NAME, JSON.stringify(batchList, null, 2), MimeType.PLAIN_TEXT);
+    createWorkerFile(BATCH_FILE_NAME, JSON.stringify(batchList, null, 2), MimeType.PLAIN_TEXT);
   }
 }
 
@@ -928,7 +996,7 @@ function saveStatusReportToCloudDrive(statusReport) {
   if (file) {
     file.setContent(jsonStr);
   } else {
-    DriveApp.createFile(STATUS_FILE_NAME, jsonStr, MimeType.PLAIN_TEXT);
+    createWorkerFile(STATUS_FILE_NAME, jsonStr, MimeType.PLAIN_TEXT);
   }
 }
 
