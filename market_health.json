@@ -1,5 +1,5 @@
 {
-  "run_time": "2026-12-16 16:29:19",
+  "run_time": "2026-12-16 21:13:11",
   "status": "READY",
   "progress": "全流程清洗審計合格，最新 [20261216] 快照已就緒提供更新！",
   "missing_dates": [
@@ -15,17 +15,16 @@
       "status": "OK"
     },
     "chip": {
-      "count": 2232,
+      "count": 2235,
       "status": "OK"
     },
     "margin": {
-      "count": 2391,
-      "elapsed": 0.0,
+      "count": 2248,
       "status": "OK"
     },
     "indicators": {
       "count": 2399,
-      "elapsed": 59.66,
+      "elapsed": 52.47,
       "status": "OK"
     }
   },
@@ -218,8 +217,8 @@
     ]
   },
   "target_date": "20261216",
-  "total_elapsed": 109.05,
-  "snapshot_size_kb": 499.7,
+  "total_elapsed": 75.34,
+  "snapshot_size_kb": 509.5,
   "recent_5_dates": [
     "20261210",
     "20261211",
@@ -227,9 +226,9 @@
     "20261215",
     "20261216"
   ],
-  "recent5d_size_kb": 739.2,
-  "next_scheduled_run": "2026/12/16 (週三) 21:10",
-  "next_scheduled_iso": "2026-12-16T21:10:00",
+  "recent5d_size_kb": 742.0,
+  "next_scheduled_run": "2026/12/17 (週四) 14:40",
+  "next_scheduled_iso": "2026-12-17T14:40:00",
   "schedule_times": [
     "14:40",
     "16:30",
