@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261211.05');
+        const appVersion = ref('v2.20261216.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -9623,6 +9623,12 @@ ${portfolioDataBlock}
             selectedBatchStocks.value = [];
             selectedBatchTopics.value = [];
         };
+
+        // 切換進階篩選（證券商 / 名冊類別）時，自動同步修剪已勾選清單，剔除已被篩選隱藏的股票
+        Vue.watch([batchFilterBroker, batchFilterCategory], () => {
+            const visibleUids = new Set((filteredBatchCandidateStocks.value || []).map(s => s.uid));
+            selectedBatchStocks.value = (selectedBatchStocks.value || []).filter(uid => visibleUids.has(uid));
+        });
 
         // 🎯 批次派工底部按鈕動態文字
         const batchDispatchButtonText = computed(() => {
