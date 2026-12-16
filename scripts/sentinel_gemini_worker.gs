@@ -3,7 +3,7 @@
  * 💎 台股戰情室 — 富貴 Gem 雲端智慧戰報實體清單循環推導機
  * (Transactional Manifest Loop Worker for Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 📌 對應版本：v2.20261216.02 (全域專題與個股戰報大合流一體化版)
+ * 📌 對應版本：v2.20261216.03 (全域專題與個股戰報大合流一體化版)
  * 🚀 特色：全域四大專題（美股/台股/ETF/總經）與個股戰報大合流批次派工、GAS背景循序推導、儀表板即時進度推進與雙重落地
  * 🕒 更新日期：2026-12-16
  * 🎯 架構特色：股票代號 + 券商多帳戶獨立體系 & 專題戰報真實新聞數據論證與文末來源溯源 (含標題強制換行)
@@ -28,6 +28,8 @@ const TOPIC_REPORTS_FILE_NAME = "sentinel_topic_reports.json";
 const ROOT_SYNC_FOLDER_NAME = "台股戰情室_雲端同步";
 const WORKER_SUBFOLDER_NAME = "Gem雲端派工";
 let _cachedWorkerFolder = null;
+let _cachedDebugFile = null;
+let _runLogBuffer = "";
 
 const MAX_RETRY_COUNT = 3;             // 單檔遇忙碌最多重試 3 次
 const MAX_CONSECUTIVE_FAILURES = 3;   // 連續失敗 3 次即熔斷退出
@@ -35,22 +37,31 @@ const MAX_SAFE_EXECUTION_SECONDS = 310; // Google 6 分鐘(360s)上限，提早�
 const BATCH_CONCURRENCY = 3;           // 🚀 每批平行併發調用 Gemini API 之個股數量 (加速 3 倍)
 
 /**
- * 📝 Google Drive 即時黑盒子追蹤日誌 (寫入 gem_batch_debug.txt)
+ * 📝 Google Drive 即時黑盒子追蹤日誌 (記憶體累積 + 快取單一檔案寫入，100% 不漏行)
  */
 function logToDrive(msg, isOverwrite) {
   try {
     const timeStr = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd HH:mm:ss.SSS");
     const line = "[" + timeStr + "] " + msg + "\n";
     Logger.log(line.trim());
-    const file = getValidDriveFile(DEBUG_LOG_FILE_NAME);
-    if (file) {
-      if (isOverwrite) {
-        file.setContent(line);
-      } else {
-        file.setContent(file.getContentText() + line);
-      }
+
+    if (!_cachedDebugFile) {
+      _cachedDebugFile = getValidDriveFile(DEBUG_LOG_FILE_NAME);
+    }
+
+    if (isOverwrite) {
+      _runLogBuffer = line;
     } else {
-      createWorkerFile(DEBUG_LOG_FILE_NAME, line, MimeType.PLAIN_TEXT);
+      if (!_runLogBuffer && _cachedDebugFile) {
+        try { _runLogBuffer = _cachedDebugFile.getContentText() || ""; } catch (eRead) {}
+      }
+      _runLogBuffer += line;
+    }
+
+    if (_cachedDebugFile) {
+      _cachedDebugFile.setContent(_runLogBuffer);
+    } else {
+      _cachedDebugFile = createWorkerFile(DEBUG_LOG_FILE_NAME, _runLogBuffer, MimeType.PLAIN_TEXT);
     }
   } catch (e) {
     Logger.log("logToDrive 異常: " + e.toString());
@@ -349,6 +360,16 @@ function doPost(e) {
 
   } catch (err) {
     logToDrive("💥 doPost 嚴重例外: " + err.toString());
+    try {
+      const curStatus = readStatusFromCloudDrive() || {};
+      saveStatusReportToCloudDrive({
+        ...curStatus,
+        status: "paused",
+        lastHeartbeat: new Date().getTime(),
+        isCircuitBroken: true,
+        breakReason: "雲端執行例外: " + err.toString()
+      });
+    } catch (eStatus) {}
     return createJsonResponse({ ok: false, error: err.toString() }, 500);
   }
 }
@@ -514,10 +535,15 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
       continue;
     }
 
-    // 🚀 平行調用 UrlFetchApp.fetchAll
+    // 🚀 平行調用 UrlFetchApp.fetchAll (含精確計時與狀態追蹤)
     let responses = [];
+    const fetchStartMs = new Date().getTime();
+    logToDrive("📡 [送出批次] 呼叫 Gemini (" + model + ") 推導 " + validStocksInBatch.length + " 檔: " + batchCodes);
     try {
       responses = UrlFetchApp.fetchAll(requests);
+      const fetchSec = ((new Date().getTime() - fetchStartMs) / 1000).toFixed(1);
+      const statusCodes = responses.map((rp, idx) => validStocksInBatch[idx].code + ":" + (rp ? rp.getResponseCode() : "NULL")).join(", ");
+      logToDrive("📥 [批次回應] 耗時 " + fetchSec + "s | HTTP狀態: [" + statusCodes + "]");
     } catch (eFetchAll) {
       logToDrive("💥 [平行調用例外] UrlFetchApp.fetchAll 異常: " + eFetchAll.toString());
       for (let fIdx = 0; fIdx < validStocksInBatch.length; fIdx++) {
