@@ -3,7 +3,7 @@
  * 💎 台股戰情室 — 富貴 Gem 雲端智慧戰報實體清單循環推導機
  * (Transactional Manifest Loop Worker for Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 📌 對應版本：v2.20261217.01 (全域專題與個股戰報大合流一體化版)
+ * 📌 對應版本：v2.20261217.02 (全域專題與個股戰報大合流一體化版)
  * 🚀 特色：全域四大專題（美股/台股/ETF/總經）與個股戰報大合流批次派工、GAS背景循序推導、儀表板即時進度推進與雙重落地
  * 🕒 更新日期：2026-12-17
  * 🎯 架構特色：股票代號 + 券商多帳戶獨立體系 & 專題戰報真實新聞數據論證與文末來源溯源 (含標題強制換行)
@@ -527,8 +527,9 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
 
       validStocksInBatch.push(stock);
 
-      const userPromptText = stock.lightErrorHint
-        ? (stock.reportText + "\n\n⚠️【系統審計退件重寫要求】：你前一次生成的戰報熱力燈號發生錯誤（" + stock.lightErrorHint + "）。請務必從正確的 T-0 燈色與方向出發，重新撰寫整份戰報的熱力燈審計與後續決策！")
+      const activeHint = stock.retryHint || stock.lightErrorHint;
+      const userPromptText = activeHint
+        ? (stock.reportText + "\n\n⚠️【系統審計退件重寫要求】：" + activeHint)
         : stock.reportText;
 
       const payload = {
@@ -614,13 +615,19 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
             const generatedText = data.candidates[0].content.parts[0].text;
             const parsed = parseStrategyContent(generatedText, stock.code);
 
-            // 🛡️ 戰報完整性嚴格審核：不完整的戰報絕對不存 JSON，並註記失敗等待新觸發！
+            // 🛡️ 戰報完整性嚴格審核：不完整的戰報絕對不存 JSON，改為帶提示重試（達上限才標註 failed）
             const validation = isStrategyReportComplete(parsed, generatedText);
             if (!validation.ok) {
-              stock.status = "failed";
-              stock.error = "戰報內容不完整: " + validation.reason;
               stock.retryCount = (stock.retryCount || 0) + 1;
-              logToDrive("⚠️ [" + stock.code + " " + stock.name + "] 戰報不完整 (" + validation.reason + ")，放棄存檔並註記 failed，等待下次觸發");
+              if (stock.retryCount < MAX_RETRY_COUNT) {
+                stock.status = "pending";
+                stock.retryHint = "你前一次輸出的戰報格式不完整（" + validation.reason + "）。請務必精簡篇幅寫完八大章節，並在最末尾完整附上 [REPORT_START] 與 [REPORT_END] 系統解析專用區塊！";
+                logToDrive("⚠️ [" + stock.code + " " + stock.name + "] 戰報不完整 (" + validation.reason + ")，退件重寫 (第 " + stock.retryCount + " 次)");
+              } else {
+                stock.status = "failed";
+                stock.error = "戰報內容不完整: " + validation.reason;
+                logToDrive("❌ [" + stock.code + " " + stock.name + "] 戰報連續不完整 (" + validation.reason + ")，放棄存檔並註記 failed");
+              }
               continue;
             }
 
@@ -631,7 +638,7 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
               stock.retryCount = (stock.retryCount || 0) + 1;
               if (stock.retryCount < MAX_RETRY_COUNT) {
                 stock.status = "pending";
-                stock.lightErrorHint = lightErr;
+                stock.retryHint = "你前一次生成的戰報熱力燈號發生錯誤（" + lightErr + "）。請務必從正確的 T-0 燈色與方向出發，重新撰寫整份戰報的熱力燈審計與後續決策！";
                 logToDrive("⚠️ [" + stock.code + " " + stock.name + "] 熱力燈審計未通過 (" + lightErr + ")，退件重寫 (第 " + stock.retryCount + " 次)");
               } else {
                 stock.status = "failed";
