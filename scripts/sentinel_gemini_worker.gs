@@ -3,9 +3,9 @@
  * 💎 台股戰情室 — 富貴 Gem 雲端智慧戰報實體清單循環推導機
  * (Transactional Manifest Loop Worker for Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 📌 對應版本：v2.20261216.03 (全域專題與個股戰報大合流一體化版)
+ * 📌 對應版本：v2.20261217.01 (全域專題與個股戰報大合流一體化版)
  * 🚀 特色：全域四大專題（美股/台股/ETF/總經）與個股戰報大合流批次派工、GAS背景循序推導、儀表板即時進度推進與雙重落地
- * 🕒 更新日期：2026-12-16
+ * 🕒 更新日期：2026-12-17
  * 🎯 架構特色：股票代號 + 券商多帳戶獨立體系 & 專題戰報真實新聞數據論證與文末來源溯源 (含標題強制換行)
  * ═══════════════════════════════════════════════════════════════════════════
  * 
@@ -37,6 +37,22 @@ const MAX_SAFE_EXECUTION_SECONDS = 310; // Google 6 分鐘(360s)上限，提早�
 const BATCH_CONCURRENCY = 3;           // 🚀 每批平行併發調用 Gemini API 之個股數量 (加速 3 倍)
 
 /**
+ * 安全讀取 DriveApp.File UTF-8 純文字 (修正 DriveApp.File 無 getContentText 方法之錯誤)
+ */
+function readDriveFileText(file) {
+  if (!file) return "";
+  try {
+    if (typeof file.getBlob === "function") {
+      return file.getBlob().getDataAsString("UTF-8") || "";
+    }
+    if (typeof file.getContentText === "function") {
+      return file.getContentText() || "";
+    }
+  } catch (e) {}
+  return "";
+}
+
+/**
  * 📝 Google Drive 即時黑盒子追蹤日誌 (記憶體累積 + 快取單一檔案寫入，100% 不漏行)
  */
 function logToDrive(msg, isOverwrite) {
@@ -53,7 +69,7 @@ function logToDrive(msg, isOverwrite) {
       _runLogBuffer = line;
     } else {
       if (!_runLogBuffer && _cachedDebugFile) {
-        try { _runLogBuffer = _cachedDebugFile.getContentText() || ""; } catch (eRead) {}
+        try { _runLogBuffer = readDriveFileText(_cachedDebugFile); } catch (eRead) {}
       }
       _runLogBuffer += line;
     }
@@ -121,7 +137,7 @@ function doGet(e) {
     let statusInfo = { status: "ready", message: "💎 台股戰情室 Google Apps Script 實體清單循環機正常運作中！" };
     if (file) {
       try {
-        statusInfo.latestStatus = JSON.parse(file.getContentText());
+        statusInfo.latestStatus = JSON.parse(readDriveFileText(file));
       } catch (err) {}
     }
     return createJsonResponse({ ok: true, data: statusInfo }, 200);
@@ -407,7 +423,7 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
 
   if (batchDriveFile) {
     try {
-      const rawBatch = batchDriveFile.getContentText();
+      const rawBatch = readDriveFileText(batchDriveFile);
       if (rawBatch) {
         const parsed = JSON.parse(rawBatch);
         if (Array.isArray(parsed)) accumulatedReports = parsed;
@@ -516,7 +532,11 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
         : stock.reportText;
 
       const payload = {
-        contents: [{ role: "user", parts: [{ text: userPromptText }] }]
+        contents: [{ role: "user", parts: [{ text: userPromptText }] }],
+        generationConfig: {
+          temperature: 0.2,
+          maxOutputTokens: 8192
+        }
       };
       if (stock.systemPrompt) {
         payload.systemInstruction = { parts: [{ text: stock.systemPrompt }] };
@@ -854,7 +874,7 @@ function readManifestFromCloudDrive() {
   try {
     const file = getValidDriveFile(MANIFEST_FILE_NAME);
     if (file) {
-      const content = file.getContentText();
+      const content = readDriveFileText(file);
       if (content) return JSON.parse(content);
     }
   } catch (e) {
@@ -999,7 +1019,7 @@ function appendReportToCloudDrive(reportData) {
 
   if (file) {
     try {
-      const content = file.getContentText();
+      const content = readDriveFileText(file);
       if (content) batchList = JSON.parse(content);
     } catch (e) {}
     
@@ -1033,7 +1053,7 @@ function getBatchLockStatus() {
   try {
     const file = getValidDriveFile(STATUS_FILE_NAME);
     if (file) {
-      const content = file.getContentText();
+      const content = readDriveFileText(file);
       if (content) {
         const data = JSON.parse(content);
         if (data.status === "running") {
@@ -1141,7 +1161,7 @@ function validateReportHeatLightsGs(generatedText, inputReportText) {
       errors.push(k + " 缺少審計列(應為 " + exp + ")");
       continue;
     }
-    const badges = targetLine.match(/[🔴🟢]/g);
+    const badges = targetLine.match(/(?:🔴|🟢)/g);
     if (!badges || badges.length === 0) {
       errors.push(k + " 未標註紅綠燈(應為 " + exp + ")");
       continue;

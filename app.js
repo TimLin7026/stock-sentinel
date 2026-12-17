@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261216.03');
+        const appVersion = ref('v2.20261217.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -9264,7 +9264,7 @@ ${portfolioDataBlock}
                     errors.push(`${k} 缺少審計列(應為 ${exp})`);
                     continue;
                 }
-                const badges = line.match(/[🔴🟢]/gu);
+                const badges = line.match(/(?:🔴|🟢)/g);
                 if (!badges || badges.length === 0) {
                     errors.push(`${k} 未標註紅綠燈(應為 ${exp})`);
                     continue;
