@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261217.02');
+        const appVersion = ref('v2.20261217.03');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -12257,6 +12257,92 @@ ${portfolioDataBlock}
             }
         };
 
+        // 取得或建立專屬雲端資料夾「台股戰情室_雲端同步」並快取其 ID
+        let cachedDriveSyncFolderId = '';
+        const ensureDriveSyncFolder = async () => {
+            if (cachedDriveSyncFolderId) return cachedDriveSyncFolderId;
+            if (!googleAccessToken.value) return '';
+            const folderName = googleUser.value?.driveFolderName || '台股戰情室_雲端同步';
+            try {
+                const q = encodeURIComponent(`name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+                const sRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=drive&q=${q}&fields=files(id,name)&orderBy=modifiedTime desc`, {
+                    headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                });
+                if (sRes.ok) {
+                    const sData = await sRes.json();
+                    if (sData.files && sData.files.length > 0) {
+                        cachedDriveSyncFolderId = sData.files[0].id;
+                        return cachedDriveSyncFolderId;
+                    }
+                }
+                const cRes = await fetch('https://www.googleapis.com/drive/v3/files', {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${googleAccessToken.value}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        name: folderName,
+                        mimeType: 'application/vnd.google-apps.folder'
+                    })
+                });
+                if (cRes.ok) {
+                    const cData = await cRes.json();
+                    cachedDriveSyncFolderId = cData.id || '';
+                    return cachedDriveSyncFolderId;
+                }
+            } catch (eFolder) {
+                console.warn("⚠️ 建立/取得雲端同步資料夾異常:", eFolder);
+            }
+            return '';
+        };
+
+        // 整理雲端 sentinel_vault.db：確保唯一主檔歸檔於「台股戰情室_雲端同步」，多餘舊分身安全移至垃圾桶
+        const organizeSentinelVaultInDrive = async (folderId, preferredFileId = '') => {
+            if (!googleAccessToken.value) return preferredFileId || '';
+            try {
+                const q = encodeURIComponent("name='sentinel_vault.db' and trashed=false");
+                const sRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=drive&q=${q}&fields=files(id,name,parents,modifiedTime)&orderBy=modifiedTime desc`, {
+                    headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                });
+                if (!sRes.ok) return preferredFileId || '';
+                const sData = await sRes.json();
+                const files = Array.isArray(sData.files) ? sData.files : [];
+                if (files.length === 0) return '';
+
+                const primary = (preferredFileId && files.find(f => f.id === preferredFileId)) || files[0];
+                // 若主檔尚未在目標資料夾內，自動搬家歸檔
+                if (folderId) {
+                    const curParents = Array.isArray(primary.parents) ? primary.parents : [];
+                    if (!curParents.includes(folderId)) {
+                        const removeStr = curParents.join(',');
+                        const moveUrl = `https://www.googleapis.com/drive/v3/files/${primary.id}?addParents=${encodeURIComponent(folderId)}` + (removeStr ? `&removeParents=${encodeURIComponent(removeStr)}` : '');
+                        await fetch(moveUrl, {
+                            method: 'PATCH',
+                            headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                        }).catch(() => {});
+                    }
+                }
+                // 將其餘重複的舊 sentinel_vault.db 分身安全移至垃圾桶 (不永久刪除)
+                for (const f of files) {
+                    if (f.id !== primary.id) {
+                        await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
+                            method: 'PATCH',
+                            headers: {
+                                Authorization: `Bearer ${googleAccessToken.value}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ trashed: true })
+                        }).catch(() => {});
+                    }
+                }
+                return primary.id;
+            } catch (eOrg) {
+                console.warn("⚠️ 整理雲端 sentinel_vault.db 異常:", eOrg);
+                return preferredFileId || '';
+            }
+        };
+
         // 上傳 buffer 到 Google Drive
         const uploadBufferToGoogleDrive = async (u8Buffer) => {
             if (!googleAccessToken.value) {
@@ -12298,11 +12384,17 @@ ${portfolioDataBlock}
                 }
             };
 
+            const syncFolderId = await ensureDriveSyncFolder();
+            const targetFileId = await organizeSentinelVaultInDrive(syncFolderId, cloudDbStats.value.fileId || '');
+
             const metadata = {
                 name: 'sentinel_vault.db',
                 mimeType: 'application/x-sqlite3',
                 description: JSON.stringify(metaObj)
             };
+            if (!targetFileId && syncFolderId) {
+                metadata.parents = [syncFolderId];
+            }
 
             const form = new FormData();
             form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
@@ -12311,8 +12403,9 @@ ${portfolioDataBlock}
             let uploadUrl = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
             let method = 'POST';
 
-            if (cloudDbStats.value.fileId) {
-                uploadUrl = `https://www.googleapis.com/upload/drive/v3/files/${cloudDbStats.value.fileId}?uploadType=multipart`;
+            if (targetFileId) {
+                cloudDbStats.value.fileId = targetFileId;
+                uploadUrl = `https://www.googleapis.com/upload/drive/v3/files/${targetFileId}?uploadType=multipart`;
                 method = 'PATCH';
             }
 
