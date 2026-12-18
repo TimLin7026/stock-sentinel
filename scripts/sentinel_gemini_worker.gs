@@ -3,9 +3,9 @@
  * 💎 台股戰情室 — 富貴 Gem 雲端智慧戰報實體清單循環推導機
  * (Transactional Manifest Loop Worker for Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 📌 對應版本：v2.20261217.03 (全域專題與個股戰報大合流一體化版)
+ * 📌 對應版本：v2.20261218.01 (全域專題與個股戰報大合流一體化版)
  * 🚀 特色：全域四大專題（美股/台股/ETF/總經）與個股戰報大合流批次派工、GAS背景循序推導、儀表板即時進度推進與雙重落地
- * 🕒 更新日期：2026-12-17
+ * 🕒 更新日期：2026-12-18
  * 🎯 架構特色：股票代號 + 券商多帳戶獨立體系 & 專題戰報真實新聞數據論證與文末來源溯源 (含標題強制換行)
  * ═══════════════════════════════════════════════════════════════════════════
  * 
@@ -33,7 +33,7 @@ let _runLogBuffer = "";
 
 const MAX_RETRY_COUNT = 3;             // 單檔遇忙碌最多重試 3 次
 const MAX_CONSECUTIVE_FAILURES = 3;   // 連續失敗 3 次即熔斷退出
-const MAX_SAFE_EXECUTION_SECONDS = 310; // Google 6 分鐘(360s)上限，提早於 310s 安全優雅收工防逾時
+const MAX_SAFE_EXECUTION_SECONDS = 290; // Google 6 分鐘(360s)上限，含專題總耗時提早於 290s 安全優雅收工防逾時
 const BATCH_CONCURRENCY = 3;           // 🚀 每批平行併發調用 Gemini API 之個股數量 (加速 3 倍)
 
 /**
@@ -150,6 +150,7 @@ function doGet(e) {
  * HTTP POST 進入點：接收手機端派工請求
  */
 function doPost(e) {
+  const executionStartTs = new Date().getTime();
   try {
     if (!e || !e.postData || !e.postData.contents) {
       return createJsonResponse({ ok: false, error: "無效的 POST 請求內容" }, 400);
@@ -208,7 +209,13 @@ function doPost(e) {
       try {
         const oldBatchFile = getValidDriveFile(BATCH_FILE_NAME);
         if (oldBatchFile) {
-          oldBatchFile.setContent("[]");
+          try {
+            oldBatchFile.setContent("[]");
+          } catch (eSetOld) {
+            // 若舊檔 handle 失效或無寫入權限，移至垃圾桶並立即重建新檔
+            try { oldBatchFile.setTrashed(true); } catch (eTrashOld) {}
+            createWorkerFile(BATCH_FILE_NAME, "[]", MimeType.PLAIN_TEXT);
+          }
         }
       } catch (eCleanBatch) {}
     }
@@ -342,7 +349,8 @@ function doPost(e) {
       processManifestLoop(apiKey, model, manifestData, {
         totalRequestedOverride: totalCount,
         completedCountOffset: completedTopicsCount,
-        completedCodesPrefix: completedTopicCodes
+        completedCodesPrefix: completedTopicCodes,
+        executionStartTs: executionStartTs
       });
     } else {
       const finishTimeStr = Utilities.formatDate(new Date(), "Asia/Taipei", "yyyy-MM-dd HH:mm:ss");
@@ -397,7 +405,7 @@ function doPost(e) {
  * @param {Object} [initialManifest] - 可選。由呼叫端直接直通傳入之清單物件，避免立即讀取 Drive 的延遲
  */
 function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
-  const loopStartTs = new Date().getTime();
+  const loopStartTs = (metaOffset && metaOffset.executionStartTs) ? metaOffset.executionStartTs : new Date().getTime();
   let consecutiveFailures = 0;
   let isCircuitBroken = false;
   let breakReason = "";
@@ -710,13 +718,23 @@ function processManifestLoop(apiKey, model, initialManifest, metaOffset) {
     }
 
     // 💾 1. 本批次處理完畢，將累積戰報全集寫入 gem_strategy_batch.json
+    const batchJsonPayload = JSON.stringify(accumulatedReports, null, 2);
     try {
       if (!batchDriveFile) {
         batchDriveFile = getValidDriveFile(BATCH_FILE_NAME) || createWorkerFile(BATCH_FILE_NAME, "[]", MimeType.PLAIN_TEXT);
       }
-      batchDriveFile.setContent(JSON.stringify(accumulatedReports, null, 2));
+      batchDriveFile.setContent(batchJsonPayload);
     } catch (eWriteBatch) {
-      logToDrive("⚠️ 寫入 gem_strategy_batch.json 異常: " + eWriteBatch.toString());
+      logToDrive("⚠️ 寫入 gem_strategy_batch.json 異常，自動重建新檔補寫: " + eWriteBatch.toString());
+      try {
+        if (batchDriveFile) {
+          try { batchDriveFile.setTrashed(true); } catch (eTrash) {}
+        }
+        batchDriveFile = createWorkerFile(BATCH_FILE_NAME, batchJsonPayload, MimeType.PLAIN_TEXT);
+      } catch (eRecreateBatch) {
+        batchDriveFile = null;
+        logToDrive("❌ 重建 gem_strategy_batch.json 仍失敗: " + eRecreateBatch.toString());
+      }
     }
 
     // 📝 2. 同步寫回實體清單檔案
