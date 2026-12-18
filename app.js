@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261218.01');
+        const appVersion = ref('v2.20261218.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -4018,6 +4018,7 @@ createApp({
                 emoji: '⚪',
                 subLines: ['漲停:0次 │ 跳空:無 │ 連陽:最大0天 │ 倍量:0天']
             },
+            { name: '連漲賣點預警', desc: '目前無連續急漲過熱訊號', emoji: '⚪' },
             { name: '均線趨勢', desc: '多頭排列 (MA5 > MA10 > MA20)', emoji: '🔴' },
             { name: '布林通道', desc: '布林突破 (壓縮蓄勢)', emoji: '🔴' },
             { name: '價量關係', desc: '價漲量縮 (量價背離/換手)', emoji: '🟡' },
@@ -4151,6 +4152,154 @@ createApp({
             };
         };
 
+        // ─── 🔥 連漲過熱與賣點預警引擎 (寬鬆版連漲天數 + 高檔位階濾網 + 3日急拉 / 第6與第9天高點回跌轉折) ───
+        const computeRallySellWarningFromRows = (rows, stockCode = '', highMetricsOpt = null) => {
+            if (!Array.isArray(rows) || rows.length < 3) {
+                return { emoji: '⚪', desc: '資料天數不足，尚無法評估連漲賣點預警' };
+            }
+            const parsed = rows.map((r) => {
+                if (Array.isArray(r)) {
+                    return { o: Number(r[1]) || 0, h: Number(r[2]) || 0, l: Number(r[3]) || 0, c: Number(r[4]) || 0, v: Number(r[5]) || 0, raw: r };
+                }
+                return { o: Number(r.open) || 0, h: Number(r.high) || 0, l: Number(r.low) || 0, c: Number(r.close) || 0, v: Number(r.volume) || 0, raw: r };
+            });
+            const nTotal = parsed.length;
+
+            // 寬鬆版連漲計數：收漲 OR (單日跌幅 <= 1.0% 且 未破前日最低點)
+            const calcStreakAt = (endIdx) => {
+                let streakDays = 0;
+                let baseClose = parsed[endIdx].c;
+                for (let i = endIdx; i >= 1; i--) {
+                    const cur = parsed[i];
+                    const prev = parsed[i - 1];
+                    if (!(cur.c > 0 && prev.c > 0)) break;
+                    const dayPct = ((cur.c - prev.c) / prev.c) * 100;
+                    const isUpOrTightHold = (cur.c >= prev.c) || (dayPct >= -1.0 && cur.l >= prev.l);
+                    if (!isUpOrTightHold) break;
+                    streakDays++;
+                    baseClose = prev.c;
+                }
+                const cumPct = baseClose > 0 ? ((parsed[endIdx].c - baseClose) / baseClose) * 100 : 0;
+                return { streakDays, cumPct };
+            };
+
+            const calcPct3dAt = (endIdx) => {
+                if (endIdx < 3) return 0;
+                const base = parsed[endIdx - 3].c;
+                return base > 0 ? ((parsed[endIdx].c - base) / base) * 100 : 0;
+            };
+
+            const checkHighZoneAt = (idx, metricsOpt) => {
+                const rowRaw = parsed[idx].raw || {};
+                let kdK = (metricsOpt && typeof metricsOpt.kdK === 'number') ? metricsOpt.kdK : (typeof rowRaw.K === 'number' ? rowRaw.K : null);
+                let rsi12 = (metricsOpt && typeof metricsOpt.rsi12 === 'number') ? metricsOpt.rsi12 : (typeof rowRaw.RSI12 === 'number' ? rowRaw.RSI12 : null);
+                let bbMid = (metricsOpt && typeof metricsOpt.bbMid === 'number') ? metricsOpt.bbMid : (typeof rowRaw.BB_Mid === 'number' ? rowRaw.BB_Mid : null);
+                let bbU = (metricsOpt && typeof metricsOpt.bbU === 'number') ? metricsOpt.bbU : (typeof rowRaw.BB_U === 'number' ? rowRaw.BB_U : null);
+                let bbL = (metricsOpt && typeof metricsOpt.bbL === 'number') ? metricsOpt.bbL : (typeof rowRaw.BB_L === 'number' ? rowRaw.BB_L : null);
+                const c = parsed[idx].c;
+
+                // 若無現成技術欄位，則依 K 線序列自行計算 20 日均線/布林與簡易 12 日 RSI
+                if ((bbMid === null || bbU === null || bbL === null) && idx >= 19) {
+                    const win20 = parsed.slice(idx - 19, idx + 1).map(x => x.c).filter(v => v > 0);
+                    if (win20.length === 20) {
+                        const mean = win20.reduce((a, b) => a + b, 0) / 20;
+                        const variance = win20.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / 20;
+                        const std = Math.sqrt(variance);
+                        bbMid = mean;
+                        bbU = mean + 2 * std;
+                        bbL = mean - 2 * std;
+                    }
+                }
+                if (rsi12 === null && idx >= 12) {
+                    let gains = 0, losses = 0;
+                    for (let j = idx - 11; j <= idx; j++) {
+                        const diff = parsed[j].c - parsed[j - 1].c;
+                        if (diff > 0) gains += diff;
+                        else losses += Math.abs(diff);
+                    }
+                    const rs = losses === 0 ? 100 : (gains / losses);
+                    rsi12 = losses === 0 ? 100 : (100 - (100 / (1 + rs)));
+                }
+
+                const pctB = (bbU !== null && bbL !== null && (bbU - bbL) > 0) ? ((c - bbL) / (bbU - bbL)) : null;
+                const bias20 = (bbMid !== null && bbMid > 0) ? (((c - bbMid) / bbMid) * 100) : null;
+
+                return Boolean(
+                    (kdK !== null && kdK >= 75) ||
+                    (rsi12 !== null && rsi12 >= 65) ||
+                    (pctB !== null && pctB >= 0.85) ||
+                    (bias20 !== null && bias20 >= 6.0)
+                );
+            };
+
+            const sc = String(stockCode || '').trim();
+            const isEtf = sc.startsWith('00');
+            const surge3dThreshold = isEtf ? 3.5 : 9.0;
+
+            // 1. 優先檢查「第 6 天 / 第 9 天或急拉次日高點回跌轉折」
+            const prevIdx = nTotal - 2;
+            const curIdx = nTotal - 1;
+            const prevStreak = calcStreakAt(prevIdx);
+            const prevPct3d = calcPct3dAt(prevIdx);
+            const prevHighZone = checkHighZoneAt(prevIdx, null);
+            const prevTriggered = prevHighZone && (prevStreak.streakDays >= 5 || (prevStreak.streakDays >= 3 && prevPct3d >= surge3dThreshold));
+
+            const cur = parsed[curIdx];
+            const prev = parsed[prevIdx];
+            if (prevTriggered && cur.c > 0 && prev.c > 0) {
+                const prev5Slice = parsed.slice(Math.max(0, curIdx - 5), curIdx);
+                const prev5High = Math.max(...prev5Slice.map(x => x.h));
+                const hitHighAndDrop = cur.h >= prev5High && cur.c < prev.c;
+                const body = Math.abs(cur.c - cur.o);
+                const upperShadow = cur.h - Math.max(cur.c, cur.o);
+                const longUpperBlack = cur.c < cur.o && upperShadow >= Math.max(body, 0.01) * 1.5;
+                const breakPrevLow = cur.c < prev.l;
+
+                if (hitHighAndDrop || longUpperBlack || breakPrevLow) {
+                    const reasons = [];
+                    if (hitHighAndDrop) reasons.push('創高收跌');
+                    if (longUpperBlack) reasons.push('長上影線收黑');
+                    if (breakPrevLow) reasons.push('跌破前日低點');
+                    return {
+                        emoji: '🟢',
+                        desc: `高點回跌轉折 (前波連漲 ${prevStreak.streakDays} 天後第 ${prevStreak.streakDays + 1} 天${reasons.join('/')}，留意分批停利)`
+                    };
+                }
+            }
+
+            // 2. 評估當下連漲天數、累計漲幅與高檔時間窗警戒
+            const curStreak = calcStreakAt(curIdx);
+            const curPct3d = calcPct3dAt(curIdx);
+            const curHighZone = checkHighZoneAt(curIdx, highMetricsOpt);
+            const pctStr = `${curStreak.cumPct >= 0 ? '+' : ''}${curStreak.cumPct.toFixed(1)}%`;
+
+            if (curHighZone && curStreak.streakDays >= 8) {
+                return {
+                    emoji: '🟡',
+                    desc: `高檔連漲 ${curStreak.streakDays} 天 (${pctStr})，進入第 ${curStreak.streakDays + 1} 天極限轉折區（嚴防高點回跌）`
+                };
+            }
+            if (curHighZone && curStreak.streakDays >= 5) {
+                return {
+                    emoji: '🟡',
+                    desc: `高檔連漲 ${curStreak.streakDays} 天 (${pctStr})，進入第 ${curStreak.streakDays + 1} 天轉折警戒區（留意高點回跌）`
+                };
+            }
+            if (curHighZone && curStreak.streakDays >= 3 && curPct3d >= surge3dThreshold) {
+                return {
+                    emoji: '🟡',
+                    desc: `高檔急拉連漲 ${curStreak.streakDays} 天 (3日 +${curPct3d.toFixed(1)}%)，短線過熱留意獲利回吐`
+                };
+            }
+            if (curStreak.streakDays >= 3) {
+                return {
+                    emoji: '⚪',
+                    desc: `低檔連漲 ${curStreak.streakDays} 天 (${pctStr})，尚未達高檔過熱區（續抱觀察）`
+                };
+            }
+            return { emoji: '⚪', desc: '目前無連續急漲過熱訊號' };
+        };
+
         // ─── 核心個股資料庫清單 ───
         const stockList = ref([]);
 
@@ -4202,6 +4351,24 @@ createApp({
                     desc: swing4Obj.desc,
                     emoji: swing4Obj.emoji || '⚪',
                     subLines: swing4Obj.sub ? [swing4Obj.sub] : []
+                });
+            }
+
+            // 1.2 🔥 連漲賣點預警 (寬鬆版連漲天數 + 高檔濾網 + 3日急拉 / 第6與第9天高點回跌轉折)
+            let rallyWarnObj = (stratDict.rally_sell_warning && typeof stratDict.rally_sell_warning === 'object') ? stratDict.rally_sell_warning : null;
+            if (!rallyWarnObj && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
+                const rawCode = String(code).trim();
+                const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
+                if (histRows && histRows.length >= 3) {
+                    const rsi12Val = (stratDict.rsi_info && typeof stratDict.rsi_info.rsi12 === 'number') ? stratDict.rsi_info.rsi12 : null;
+                    rallyWarnObj = computeRallySellWarningFromRows(histRows, rawCode, { rsi12: rsi12Val });
+                }
+            }
+            if (rallyWarnObj && rallyWarnObj.desc) {
+                features.push({
+                    name: '連漲賣點預警',
+                    desc: rallyWarnObj.desc,
+                    emoji: rallyWarnObj.emoji || '⚪'
                 });
             }
 
@@ -11649,6 +11816,13 @@ ${portfolioDataBlock}
                 }
 
                 const swing4 = compute20DaySwingSignalFromRows(rows);
+                const rallyWarn = computeRallySellWarningFromRows(rows, sc, {
+                    kdK: latest_row.K,
+                    rsi12: latest_row.RSI12,
+                    bbMid: latest_row.BB_Mid,
+                    bbU: latest_row.BB_U,
+                    bbL: latest_row.BB_L
+                });
                 const lblTop = (v) => v === 1 ? "🔴紅" : (v === -1 ? "🟢綠" : "⚪平");
                 const t0LightsAnchor = `- 🚨 T-0 (最新交易日 ${latest_row.交易日期}) 熱力青紅燈標準答案（嚴格照抄，禁改色）：①MTM金=${lblTop(latest_row.P10_MTM_Cross)} │ ②OSC縮=${lblTop(latest_row.P1_MACD_OSC)} │ ③K趨=${lblTop(latest_row.P5_K_Trend)} │ ④DIF趨=${lblTop(latest_row.P3_DIF_Trend)} │ ⑤KD金=${lblTop(latest_row.P4_KD_Cross)} │ ⑥MACD金=${lblTop(latest_row.P2_MACD_Cross)}`;
 
@@ -11656,6 +11830,7 @@ ${portfolioDataBlock}
                     `🎯 策略特徵指標 (最新交易日)：`,
                     t0LightsAnchor,
                     `- ${swing4.emoji} 波段4信號(20日)：${swing4.desc}（${swing4.sub}）`,
+                    `- ${rallyWarn.emoji} 連漲賣點預警：${rallyWarn.desc}`,
                     `- ${ma_emoji} 均線趨勢：${ma_align}`,
                     `- ${bb_emoji} 布林通道：${bb_desc}`,
                     `- ${pv_emoji} 價量關係：${pv_desc}`,
