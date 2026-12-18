@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261218.03');
+        const appVersion = ref('v2.20261218.04');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -2961,15 +2961,25 @@ createApp({
 
         let _historyBgPreloadPromise = null;
         const refreshRallyWarningsOnStockList = () => {
-            if (!stockHistoryCache || !Array.isArray(stockList.value) || stockList.value.length === 0) return;
+            if (!Array.isArray(stockList.value) || stockList.value.length === 0) return;
             stockList.value.forEach((s) => {
                 if (!s || !s.code) return;
                 const rawCode = String(s.code).trim();
-                const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
-                if (!Array.isArray(histRows) || histRows.length < 3) return;
-                const warnObj = computeRallySellWarningFromRows(histRows, rawCode);
-                if (!warnObj || !warnObj.desc) return;
-                const newItem = { name: '連漲賣點預警', desc: warnObj.desc, emoji: warnObj.emoji || '⚪' };
+                let newItem = null;
+                if (stockHistoryCache) {
+                    const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || stockHistoryCache[rawCode.replace(/^0+/, '')] || [];
+                    if (Array.isArray(histRows) && histRows.length >= 3) {
+                        const warnObj = computeRallySellWarningFromRows(histRows, rawCode);
+                        if (warnObj && warnObj.desc) {
+                            newItem = { name: '連漲賣點預警', desc: warnObj.desc, emoji: warnObj.emoji || '⚪' };
+                        }
+                    } else {
+                        newItem = { name: '連漲賣點預警', desc: '資料天數不足，尚無法評估連漲賣點預警', emoji: '⚪' };
+                    }
+                } else {
+                    newItem = { name: '連漲賣點預警', desc: '暫無歷史 K 線資料（點開技術圖表即可載入計算）', emoji: '⚪' };
+                }
+                if (!newItem) return;
                 const curList = Array.isArray(s.strategyFeatures) ? [...s.strategyFeatures] : [];
                 const existIdx = curList.findIndex(f => f && f.name === '連漲賣點預警');
                 if (existIdx >= 0) {
@@ -2988,8 +2998,10 @@ createApp({
                 try {
                     await ensureStockHistoryLoaded(false);
                 } catch (e) {
+                    console.warn("背景預載歷史 K 線失敗:", e);
                 } finally {
                     _historyBgPreloadPromise = null;
+                    refreshRallyWarningsOnStockList();
                 }
             });
         };
@@ -4399,10 +4411,12 @@ createApp({
             if (!rallyWarnObj && code) {
                 if (typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
                     const rawCode = String(code).trim();
-                    const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
+                    const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || stockHistoryCache[rawCode.replace(/^0+/, '')] || [];
                     if (histRows && histRows.length >= 3) {
                         const rsi12Val = (stratDict.rsi_info && typeof stratDict.rsi_info.rsi12 === 'number') ? stratDict.rsi_info.rsi12 : null;
                         rallyWarnObj = computeRallySellWarningFromRows(histRows, rawCode, { rsi12: rsi12Val });
+                    } else {
+                        rallyWarnObj = { emoji: '⚪', desc: '資料天數不足，尚無法評估連漲賣點預警' };
                     }
                 } else {
                     scheduleHistoryPreloadForRallyWarning();
@@ -5840,6 +5854,9 @@ createApp({
                 }
 
                 stockList.value = parsedStocks;
+                if (stockHistoryCache) {
+                    refreshRallyWarningsOnStockList();
+                }
                 loadCustomBrokersFromDb(dbInstance);
                 autoSelectNonEmptyStockSubTab();
 
