@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261218.02');
+        const appVersion = ref('v2.20261218.03');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -2883,6 +2883,7 @@ createApp({
                 // 情況 A：本地已是最新開市日，0 MB 免下載
                 if (!forceRefresh && localLastDate && cloudTargetDate && localLastDate >= cloudTargetDate) {
                     stockHistoryCache = baseCache;
+                    setTimeout(() => refreshRallyWarningsOnStockList(), 0);
                     return stockHistoryCache;
                 }
 
@@ -2910,6 +2911,7 @@ createApp({
                                 if (window.localforage) {
                                     try { await localforage.setItem('sentinel_market_history_60d', stockHistoryCache); } catch(e) {}
                                 }
+                                setTimeout(() => refreshRallyWarningsOnStockList(), 0);
                                 return stockHistoryCache;
                             }
                         } catch(e) {
@@ -2919,6 +2921,7 @@ createApp({
                 } else if (!forceRefresh && localLastDate && !cloudTargetDate && !cloudRecent5Dates.length) {
                     // 離線狀態且無法取得雲端日期時，直接使用現有底包
                     stockHistoryCache = baseCache;
+                    setTimeout(() => refreshRallyWarningsOnStockList(), 0);
                     return stockHistoryCache;
                 }
             }
@@ -2940,6 +2943,7 @@ createApp({
             if (!histBuffer) {
                 if (baseCache) {
                     stockHistoryCache = baseCache;
+                    setTimeout(() => refreshRallyWarningsOnStockList(), 0);
                     return stockHistoryCache;
                 }
                 throw new Error("無法下載個股歷史技術指標時序數據，請確認網路連線。");
@@ -2951,7 +2955,43 @@ createApp({
                     await localforage.setItem('sentinel_market_history_60d', stockHistoryCache);
                 } catch(e) {}
             }
+            setTimeout(() => refreshRallyWarningsOnStockList(), 0);
             return stockHistoryCache;
+        };
+
+        let _historyBgPreloadPromise = null;
+        const refreshRallyWarningsOnStockList = () => {
+            if (!stockHistoryCache || !Array.isArray(stockList.value) || stockList.value.length === 0) return;
+            stockList.value.forEach((s) => {
+                if (!s || !s.code) return;
+                const rawCode = String(s.code).trim();
+                const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
+                if (!Array.isArray(histRows) || histRows.length < 3) return;
+                const warnObj = computeRallySellWarningFromRows(histRows, rawCode);
+                if (!warnObj || !warnObj.desc) return;
+                const newItem = { name: '連漲賣點預警', desc: warnObj.desc, emoji: warnObj.emoji || '⚪' };
+                const curList = Array.isArray(s.strategyFeatures) ? [...s.strategyFeatures] : [];
+                const existIdx = curList.findIndex(f => f && f.name === '連漲賣點預警');
+                if (existIdx >= 0) {
+                    curList[existIdx] = newItem;
+                } else {
+                    const swingIdx = curList.findIndex(f => f && f.name === '波段4信號(20日)');
+                    curList.splice(swingIdx >= 0 ? swingIdx + 1 : 0, 0, newItem);
+                }
+                s.strategyFeatures = curList;
+            });
+        };
+
+        const scheduleHistoryPreloadForRallyWarning = () => {
+            if (stockHistoryCache || _historyBgPreloadPromise) return;
+            _historyBgPreloadPromise = Promise.resolve().then(async () => {
+                try {
+                    await ensureStockHistoryLoaded(false);
+                } catch (e) {
+                } finally {
+                    _historyBgPreloadPromise = null;
+                }
+            });
         };
 
         // 銷毀所有現有 ECharts 實例避免記憶體洩漏
@@ -4356,12 +4396,17 @@ createApp({
 
             // 1.2 🔥 連漲賣點預警 (寬鬆版連漲天數 + 高檔濾網 + 3日急拉 / 第6與第9天高點回跌轉折)
             let rallyWarnObj = (stratDict.rally_sell_warning && typeof stratDict.rally_sell_warning === 'object') ? stratDict.rally_sell_warning : null;
-            if (!rallyWarnObj && code && typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
-                const rawCode = String(code).trim();
-                const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
-                if (histRows && histRows.length >= 3) {
-                    const rsi12Val = (stratDict.rsi_info && typeof stratDict.rsi_info.rsi12 === 'number') ? stratDict.rsi_info.rsi12 : null;
-                    rallyWarnObj = computeRallySellWarningFromRows(histRows, rawCode, { rsi12: rsi12Val });
+            if (!rallyWarnObj && code) {
+                if (typeof stockHistoryCache !== 'undefined' && stockHistoryCache) {
+                    const rawCode = String(code).trim();
+                    const histRows = stockHistoryCache[rawCode] || stockHistoryCache[rawCode.padStart(4, '0')] || [];
+                    if (histRows && histRows.length >= 3) {
+                        const rsi12Val = (stratDict.rsi_info && typeof stratDict.rsi_info.rsi12 === 'number') ? stratDict.rsi_info.rsi12 : null;
+                        rallyWarnObj = computeRallySellWarningFromRows(histRows, rawCode, { rsi12: rsi12Val });
+                    }
+                } else {
+                    scheduleHistoryPreloadForRallyWarning();
+                    rallyWarnObj = { emoji: '⚪', desc: '歷史 K 線載入計算中...' };
                 }
             }
             if (rallyWarnObj && rallyWarnObj.desc) {
