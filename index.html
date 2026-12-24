@@ -1123,9 +1123,9 @@
                                 <span>方向：</span>
                             </span>
                             <button @click="resetStarredFilters" 
-                                    :class="starredFilters.direction === '全部' && !hasActiveIndicatorFilters ? (theme === 'dark' ? 'bg-slate-700 text-white font-bold shadow' : 'bg-slate-800 text-white font-bold shadow') : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200 bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 bg-slate-100')"
+                                    :class="starredFilters.direction === '全部' && starredFilters.holdingStatus === '全部' && !hasActiveIndicatorFilters ? (theme === 'dark' ? 'bg-slate-700 text-white font-bold shadow' : 'bg-slate-800 text-white font-bold shadow') : (theme === 'dark' ? 'text-slate-400 hover:text-slate-200 bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 bg-slate-100')"
                                     class="px-2 py-1 sm:px-2.5 rounded-lg text-xs transition flex items-center space-x-1 whitespace-nowrap shrink-0">
-                                <span class="w-1.5 h-1.5 rounded-full inline-block" :class="starredFilters.direction === '全部' && !hasActiveIndicatorFilters ? 'bg-sky-400' : 'bg-slate-400'"></span>
+                                <span class="w-1.5 h-1.5 rounded-full inline-block" :class="starredFilters.direction === '全部' && starredFilters.holdingStatus === '全部' && !hasActiveIndicatorFilters ? 'bg-sky-400' : 'bg-slate-400'"></span>
                                 <span>全部</span>
                             </button>
                             <button @click="setStarredDirection(starredFilters.direction === '買' ? '全部' : '買')" 
@@ -1139,6 +1139,19 @@
                                     class="px-2 py-1 sm:px-2.5 rounded-lg text-xs transition flex items-center space-x-1 border whitespace-nowrap shrink-0">
                                 <span :class="starredFilters.direction === '賣' ? 'text-white' : 'triangle-sell'" class="text-sm leading-none">▼</span>
                                 <span>關注賣</span>
+                            </button>
+                            <span class="h-4 w-px mx-0.5 shrink-0" :class="theme === 'dark' ? 'bg-slate-700' : 'bg-slate-200'"></span>
+                            <button @click="setStarredHoldingStatus('holding')" 
+                                    :class="starredFilters.holdingStatus === 'holding' ? 'bg-sky-600 text-white font-bold shadow shadow-sky-600/30 ring-1 ring-sky-400' : (theme === 'dark' ? 'text-slate-400 hover:text-sky-300 border-sky-500/20 bg-sky-950/20' : 'text-slate-600 hover:text-sky-600 border-sky-500/30 bg-sky-50/50')"
+                                    class="px-2 py-1 sm:px-2.5 rounded-lg text-xs transition flex items-center space-x-1 border whitespace-nowrap shrink-0">
+                                <span class="text-[11px] leading-none">💼</span>
+                                <span>持股</span>
+                            </button>
+                            <button @click="setStarredHoldingStatus('watch')" 
+                                    :class="starredFilters.holdingStatus === 'watch' ? 'bg-amber-600 text-white font-bold shadow shadow-amber-600/30 ring-1 ring-amber-400' : (theme === 'dark' ? 'text-slate-400 hover:text-amber-300 border-amber-500/20 bg-amber-950/20' : 'text-slate-600 hover:text-amber-600 border-amber-500/30 bg-amber-50/50')"
+                                    class="px-2 py-1 sm:px-2.5 rounded-lg text-xs transition flex items-center space-x-1 border whitespace-nowrap shrink-0">
+                                <span class="text-[11px] leading-none">👀</span>
+                                <span>關注</span>
                             </button>
                         </div>
 
@@ -4411,6 +4424,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261224.01"></script>
+    <script src="app.js?v=2.20261224.02"></script>
 </body>
 </html>

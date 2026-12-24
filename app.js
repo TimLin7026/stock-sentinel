@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261224.01');
+        const appVersion = ref('v2.20261224.02');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -332,6 +332,7 @@ createApp({
                 // 🌟 特別關注複合篩選器 (支援買賣方向 + 指標特徵多維複選)
         const starredFilters = reactive({
             direction: '全部', // '全部' | '買' | '賣'
+            holdingStatus: '全部', // '全部' | 'holding' | 'watch'
             oscChange: false,  // true | false (OSC縮 昨今轉折)
             rsiChange: false,  // true | false (RSI12 昨今轉折)
             rsiKeep: false     // true | false (RSI12 狀態持續)
@@ -342,6 +343,10 @@ createApp({
             starredFilters.direction = dir;
         };
 
+        const setStarredHoldingStatus = (status) => {
+            starredFilters.holdingStatus = (starredFilters.holdingStatus === status) ? '全部' : status;
+        };
+
         const toggleStarredIndicator = (key) => {
             if (key in starredFilters) {
                 starredFilters[key] = !starredFilters[key];
@@ -350,6 +355,7 @@ createApp({
 
         const resetStarredFilters = () => {
             starredFilters.direction = '全部';
+            starredFilters.holdingStatus = '全部';
             starredFilters.oscChange = false;
             starredFilters.rsiChange = false;
             starredFilters.rsiKeep = false;
@@ -6017,6 +6023,10 @@ createApp({
                 // 1. 買賣方向過濾
                 if (starredFilters.direction === '買' && s.focusStatus !== '買') return false;
                 if (starredFilters.direction === '賣' && s.focusStatus !== '賣') return false;
+
+                // 1.5 持股 / 關注狀態過濾
+                if (starredFilters.holdingStatus === 'holding' && !(Number(s.shares || 0) > 0)) return false;
+                if (starredFilters.holdingStatus === 'watch' && Number(s.shares || 0) > 0) return false;
 
                 // 2. 指標特徵多選過濾 (若有勾選指標特徵，需符合勾選項)
                 if (hasActiveIndicatorFilters.value) {
@@ -13978,6 +13988,7 @@ ${portfolioDataBlock}
             starredSubFilter,
             starredFilters,
             setStarredDirection,
+            setStarredHoldingStatus,
             toggleStarredIndicator,
             resetStarredFilters,
             hasActiveIndicatorFilters,
