@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261218.04');
+        const appVersion = ref('v2.20261224.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -9934,9 +9934,12 @@ ${portfolioDataBlock}
                                 }
                             }
                             cloudBatchStatus.value = sData;
-                            if (sData.status === 'completed') {
+                            if (sData.status === 'completed' || (sData.status === 'paused' && Number(sData.completedCount) > 0)) {
                                 if (typeof fetchCloudTopicReports === 'function') {
                                     fetchCloudTopicReports(true);
+                                }
+                                if (typeof autoFetchAndMergeCloudStockReports === 'function') {
+                                    autoFetchAndMergeCloudStockReports(true);
                                 }
                             }
                             if (userTriggered) {
@@ -10055,13 +10058,18 @@ ${portfolioDataBlock}
             // 🚦 預設只自動勾選「🔴 紅燈」(缺最新開市日 14:30 盤後或無戰報的最急迫標的)
             selectBatchByLevel('red');
 
-            // 🌐 打開彈窗時即時靜默刷新雲端全域專題戰報，確保時效徽章與時間 100% 同步
+            // 🌐 打開彈窗時即時靜默刷新雲端全域專題戰報與個股批次戰報，確保時效徽章與時間 100% 同步
             if (typeof fetchCloudTopicReports === 'function') {
                 fetchCloudTopicReports(true).then(() => {
                     // 雲端最新專題拉回後，重新精確校準專題預設勾選：僅自動勾選 🔴 紅燈項
                     selectedBatchTopics.value = batchTopicOptions
                         .filter(t => getTopicFreshnessLevel(t.key) === 'red')
                         .map(t => t.key);
+                }).catch(() => {});
+            }
+            if (typeof autoFetchAndMergeCloudStockReports === 'function') {
+                autoFetchAndMergeCloudStockReports(true).then((cnt) => {
+                    if (cnt > 0) selectBatchByLevel('red');
                 }).catch(() => {});
             }
 
@@ -12670,6 +12678,207 @@ ${portfolioDataBlock}
             }
         };
 
+        // 💎 全通路共用單筆戰報解析與寫入 SQLite helper (onlyIfNewer=true 時僅當雲端時間戳嚴格大於本機才覆蓋)
+        const upsertBatchReportRowToDb = (targetDb, rep, onlyIfNewer = false) => {
+            if (!targetDb || !rep || !rep.code) return null;
+            const rCode = String(rep.code).padStart(4, '0');
+            const rBroker = rep.broker || '關注';
+            const rTime = String(rep.recordTime || (getNowDateTimeStr() + ':00')).trim();
+
+            if (onlyIfNewer) {
+                try {
+                    const existRes = targetDb.exec(
+                        "SELECT 記錄時間 FROM gem_strategy WHERE 股票代號 = ? AND 證券商 = ? LIMIT 1",
+                        [rCode, rBroker]
+                    );
+                    if (existRes.length > 0 && existRes[0].values.length > 0) {
+                        const localTime = String(existRes[0].values[0][0] || '').trim();
+                        if (localTime && rTime && localTime >= rTime) {
+                            return null;
+                        }
+                    }
+                } catch (eCheckTime) {}
+            }
+
+            // 🛡️ 雙重保險自癒：如果 rep.raw 存在，透過 parseReportText 重新提取精確點位與總結
+            let finalRaw = rep.raw || '';
+            let finalSummary = rep.summary || '';
+            let finalBuyLow = rep.buyLow || 0;
+            let finalBuyHigh = rep.buyHigh || 0;
+            let finalDefense = rep.defense || 0;
+            let finalTargetLow = rep.targetLow || 0;
+            let finalTargetHigh = rep.targetHigh || 0;
+
+            if (finalRaw) {
+                const selfHealed = parseReportText(finalRaw);
+                if (selfHealed) {
+                    if (selfHealed.summary) finalSummary = selfHealed.summary;
+                    if (selfHealed.buyLow !== null && selfHealed.buyLow !== undefined) finalBuyLow = selfHealed.buyLow;
+                    if (selfHealed.buyHigh !== null && selfHealed.buyHigh !== undefined) finalBuyHigh = selfHealed.buyHigh;
+                    if (selfHealed.defense !== null && selfHealed.defense !== undefined) finalDefense = selfHealed.defense;
+                    if (selfHealed.targetLow !== null && selfHealed.targetLow !== undefined) finalTargetLow = selfHealed.targetLow;
+                    if (selfHealed.targetHigh !== null && selfHealed.targetHigh !== undefined) finalTargetHigh = selfHealed.targetHigh;
+                }
+            }
+
+            // 🛡️ 關鍵防護：先安全清除該股票在該券商帳戶的舊戰報，再寫入新戰報，落實 (股票代號, 證券商) 獨立坑位
+            try {
+                targetDb.run("DELETE FROM gem_strategy WHERE 股票代號 = ? AND 證券商 = ?", [rCode, rBroker]);
+            } catch (eClean) {
+                try { targetDb.run("DELETE FROM gem_strategy WHERE 股票代號 = ?", [rCode]); } catch (eFallbackClean) {}
+            }
+
+            targetDb.run(
+                "INSERT OR REPLACE INTO gem_strategy (股票代號, 證券商, 記錄時間, 策略內容, 佈局下限, 佈局上限, 防守點, 目標下限, 目標上限, 戰情總結) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                [rCode, rBroker, rTime, finalRaw, finalBuyLow, finalBuyHigh, finalDefense, finalTargetLow, finalTargetHigh, finalSummary]
+            );
+
+            return {
+                code: rCode,
+                broker: rBroker,
+                recordTime: rTime,
+                raw: finalRaw,
+                summary: finalSummary,
+                buyLow: finalBuyLow,
+                buyHigh: finalBuyHigh,
+                defense: finalDefense,
+                targetLow: finalTargetLow,
+                targetHigh: finalTargetHigh
+            };
+        };
+
+        // ⚡ 零閃爍即時更新前端 stockList 戰報欄位與時效紅綠燈
+        const applyBatchReportsToStockList = (mergedRows) => {
+            if (!Array.isArray(mergedRows) || mergedRows.length === 0 || !Array.isArray(stockList.value)) return;
+            const latestMarketTradingDay = (marketSyncMeta.value && marketSyncMeta.value.marketDate)
+                ? String(marketSyncMeta.value.marketDate).replace(/\D/g, '').slice(0, 8)
+                : '';
+
+            const formatReportDt = (dStr) => {
+                if (!dStr) return '最新';
+                const clean = String(dStr).trim().replace(/-/g, '/');
+                if (clean.length >= 16) return clean.slice(0, 16);
+                if (clean.length >= 10) return clean.slice(0, 10);
+                return clean;
+            };
+
+            mergedRows.forEach(item => {
+                stockList.value.forEach(s => {
+                    if (!s || !s.code) return;
+                    const sCodePad = String(s.code).trim().padStart(4, '0');
+                    const sBroker = String(s.broker || '關注').trim();
+                    if (sCodePad !== item.code) return;
+                    if (sBroker !== item.broker && item.broker !== '關注') return;
+
+                    const bL = item.buyLow ? String(item.buyLow).trim() : '';
+                    const bH = item.buyHigh ? String(item.buyHigh).trim() : '';
+                    const tL = item.targetLow ? String(item.targetLow).trim() : '';
+                    const tH = item.targetHigh ? String(item.targetHigh).trim() : '';
+
+                    s.buyLow = bL;
+                    s.buyHigh = bH;
+                    s.targetLow = tL;
+                    s.targetHigh = tH;
+                    s.buyPriceTarget = bH || (s.costPrice ? String(s.costPrice) : '---');
+                    s.sellPriceTarget = tL || '---';
+                    s.buySuggestionText = (bL && bH) ? `${bL} ~ ${bH}` : (bH ? `< ${bH}` : (s.costPrice ? `< ${s.costPrice}` : '---'));
+                    s.sellSuggestionText = (tL && tH) ? `${tL} ~ ${tH}` : (tL ? `> ${tL}` : '---');
+                    s.buyRange = (bL && bH) ? `${bL} - ${bH}` : '---';
+                    s.defensePrice = item.defense ? String(item.defense) : '---';
+                    s.targetRange = (tL && tH) ? `${tL} - ${tH}` : '---';
+                    s.summaryText = item.summary || item.raw || s.summaryText;
+                    s.fullStrategyContent = item.raw || item.summary || s.fullStrategyContent;
+                    s.reportRawTime = item.recordTime;
+                    s.reportDate = formatReportDt(item.recordTime);
+
+                    const hasActual = Boolean((item.raw && item.raw.trim()) || (bH && bH !== '---') || (tL && tL !== '---'));
+                    const level = computeReportFreshnessLevel(item.recordTime, hasActual, latestMarketTradingDay);
+                    s.reportFreshnessLevel = level;
+                    s.isReportFresh = (level === 'green');
+                });
+            });
+        };
+
+        // 🌐 自動靜默讀取並合流雲端個股戰報至地端 SQLite (免等一鍵合流；Drive API 優先 + 向下相容舊版 GAS；不提前刪檔防多裝置互搶)
+        let isAutoMergingStockReports = false;
+        const autoFetchAndMergeCloudStockReports = async (silent = true) => {
+            if (isAutoMergingStockReports || !dbInstance) return 0;
+            isAutoMergingStockReports = true;
+            let mergedCount = 0;
+
+            try {
+                let bReports = null;
+
+                // 通道 1：優先走 Google Drive API (舊版 GAS 使用者只要有登入 Drive 即可直接享用)
+                if (googleAccessToken.value) {
+                    try {
+                        const batchSearchUrl = `https://www.googleapis.com/drive/v3/files?q=name='gem_strategy_batch.json' and trashed=false&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime)`;
+                        const batchSearchRes = await fetch(batchSearchUrl, {
+                            headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                        });
+                        if (batchSearchRes.ok) {
+                            const batchData = await batchSearchRes.json();
+                            if (batchData.files && batchData.files.length > 0) {
+                                const bContentRes = await fetch(`https://www.googleapis.com/drive/v3/files/${batchData.files[0].id}?alt=media`, {
+                                    headers: { Authorization: `Bearer ${googleAccessToken.value}` }
+                                });
+                                if (bContentRes.ok) {
+                                    const parsed = await bContentRes.json();
+                                    if (Array.isArray(parsed)) bReports = parsed;
+                                }
+                            }
+                        }
+                    } catch (eDrive) {}
+                }
+
+                // 通道 2：無 Drive Token 或未取得時，走個人 GAS 備援 (嚴格判別陣列格式，遇到舊版 GAS 回傳狀態物件則靜默略過)
+                if (!Array.isArray(bReports)) {
+                    const gas = extractGasBaseUrl(geminiGasUrl.value);
+                    if (gas) {
+                        try {
+                            const sep = gas.includes('?') ? '&' : '?';
+                            const gRes = await fetch(`${gas}${sep}action=get_batch_reports`);
+                            if (gRes.ok) {
+                                const parsed = await gRes.json();
+                                if (Array.isArray(parsed)) {
+                                    bReports = parsed;
+                                } else if (parsed && Array.isArray(parsed.reports)) {
+                                    bReports = parsed.reports;
+                                }
+                                // 若為舊版 GAS 回傳 { ok: true, data: { status: "ready" } } 等非陣列格式，靜默略過以確保 100% 向下相容
+                            }
+                        } catch (eGas) {}
+                    }
+                }
+
+                if (Array.isArray(bReports) && bReports.length > 0) {
+                    const newlyMergedRows = [];
+                    bReports.forEach(rep => {
+                        const resRow = upsertBatchReportRowToDb(dbInstance, rep, true);
+                        if (resRow) {
+                            newlyMergedRows.push(resRow);
+                            mergedCount++;
+                        }
+                    });
+
+                    if (mergedCount > 0) {
+                        await saveDbToIndexedDb();
+                        updateLocalDbStats();
+                        applyBatchReportsToStockList(newlyMergedRows);
+                        console.log(`💎 [個股自動合流] 已靜默寫入 ${mergedCount} 筆最新雲端個股戰報至本機 SQLite！`);
+                        if (!silent) {
+                            showToast(`💎 已自動同步 ${mergedCount} 檔最新個股戰報至本機！`, 3000);
+                        }
+                    }
+                }
+            } catch (err) {
+                console.warn("autoFetchAndMergeCloudStockReports 例外 (已安全忽略):", err);
+            } finally {
+                isAutoMergingStockReports = false;
+            }
+            return mergedCount;
+        };
+
         // 💎 全通路共用：合流 Google Drive 上由 GAS 背景產出之個股批次戰報 (gem_strategy_batch.json) 與全域專題戰報 (sentinel_topic_reports.json)
         const mergeCloudGasBatchIntoDb = async (targetDb) => {
             let batchMergedCount = 0;
@@ -12694,43 +12903,9 @@ ${portfolioDataBlock}
                                     const bReports = await bContentRes.json();
                                     if (Array.isArray(bReports) && bReports.length > 0) {
                                         bReports.forEach(rep => {
-                                            const rCode = String(rep.code).padStart(4, '0');
-                                            const rTime = rep.recordTime || (getNowDateTimeStr() + ':00');
-
-                                            // 🛡️ 雙重保險自癒：如果 rep.raw 存在，透過 parseReportText 重新提取精確點位與總結
-                                            let finalRaw = rep.raw || '';
-                                            let finalSummary = rep.summary || '';
-                                            let finalBuyLow = rep.buyLow || 0;
-                                            let finalBuyHigh = rep.buyHigh || 0;
-                                            let finalDefense = rep.defense || 0;
-                                            let finalTargetLow = rep.targetLow || 0;
-                                            let finalTargetHigh = rep.targetHigh || 0;
-
-                                            if (finalRaw) {
-                                                const selfHealed = parseReportText(finalRaw);
-                                                if (selfHealed) {
-                                                    if (selfHealed.summary) finalSummary = selfHealed.summary;
-                                                    if (selfHealed.buyLow !== null && selfHealed.buyLow !== undefined) finalBuyLow = selfHealed.buyLow;
-                                                    if (selfHealed.buyHigh !== null && selfHealed.buyHigh !== undefined) finalBuyHigh = selfHealed.buyHigh;
-                                                    if (selfHealed.defense !== null && selfHealed.defense !== undefined) finalDefense = selfHealed.defense;
-                                                    if (selfHealed.targetLow !== null && selfHealed.targetLow !== undefined) finalTargetLow = selfHealed.targetLow;
-                                                    if (selfHealed.targetHigh !== null && selfHealed.targetHigh !== undefined) finalTargetHigh = selfHealed.targetHigh;
-                                                }
+                                            if (upsertBatchReportRowToDb(targetDb, rep, false)) {
+                                                batchMergedCount++;
                                             }
-
-                                            const rBroker = rep.broker || '關注';
-                                            // 🛡️ 關鍵防護：先安全清除該股票在該券商帳戶的舊戰報，再寫入新戰報，落實 (股票代號, 證券商) 獨立坑位
-                                            try {
-                                                targetDb.run("DELETE FROM gem_strategy WHERE 股票代號 = ? AND 證券商 = ?", [rCode, rBroker]);
-                                            } catch (eClean) {
-                                                try { targetDb.run("DELETE FROM gem_strategy WHERE 股票代號 = ?", [rCode]); } catch (eFallbackClean) {}
-                                            }
-
-                                            targetDb.run(
-                                                "INSERT OR REPLACE INTO gem_strategy (股票代號, 證券商, 記錄時間, 策略內容, 佈局下限, 佈局上限, 防守點, 目標下限, 目標上限, 戰情總結) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                                [rCode, rBroker, rTime, finalRaw, finalBuyLow, finalBuyHigh, finalDefense, finalTargetLow, finalTargetHigh, finalSummary]
-                                            );
-                                            batchMergedCount++;
                                         });
                                     }
                                 }
@@ -13692,6 +13867,11 @@ ${portfolioDataBlock}
             initGoogleHeartbeat();
             await checkGoogleTokenFreshness();
             await fetchCloudDbStats();
+            setTimeout(() => {
+                if (typeof autoFetchAndMergeCloudStockReports === 'function') {
+                    autoFetchAndMergeCloudStockReports(true);
+                }
+            }, 2500);
 
             // 監聽視窗旋轉或縮放以即時調整圖表
             window.addEventListener('resize', () => {

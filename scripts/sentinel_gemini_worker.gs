@@ -3,9 +3,9 @@
  * 💎 台股戰情室 — 富貴 Gem 雲端智慧戰報實體清單循環推導機
  * (Transactional Manifest Loop Worker for Google Apps Script)
  * ═══════════════════════════════════════════════════════════════════════════
- * 📌 對應版本：v2.20261218.04 (全域專題與個股戰報大合流一體化版)
+ * 📌 對應版本：v2.20261224.01 (全域專題與個股戰報大合流一體化版)
  * 🚀 特色：全域四大專題（美股/台股/ETF/總經）與個股戰報大合流批次派工、GAS背景循序推導、儀表板即時進度推進與雙重落地
- * 🕒 更新日期：2026-12-18
+ * 🕒 更新日期：2026-12-24
  * 🎯 架構特色：股票代號 + 券商多帳戶獨立體系 & 專題戰報真實新聞數據論證與文末來源溯源 (含標題強制換行)
  * ═══════════════════════════════════════════════════════════════════════════
  * 
@@ -97,6 +97,19 @@ function doGet(e) {
           .setMimeType(ContentService.MimeType.JSON);
       } else {
         return createJsonResponse({ ok: false, message: "尚未生成全域戰報檔案" }, 404);
+      }
+    }
+
+    // 支援讀取雲端個股批次戰報匯總 (GET 模式，供前端免手動合流自動同步)
+    if (e && e.parameter && e.parameter.action === "get_batch_reports") {
+      const bFile = getValidDriveFile(BATCH_FILE_NAME);
+      if (bFile) {
+        const rawText = readDriveFileText(bFile) || "[]";
+        return ContentService.createTextOutput(rawText)
+          .setMimeType(ContentService.MimeType.JSON);
+      } else {
+        return ContentService.createTextOutput("[]")
+          .setMimeType(ContentService.MimeType.JSON);
       }
     }
 
