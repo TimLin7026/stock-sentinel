@@ -1,5 +1,5 @@
 {
-  "run_time": "2026-12-25 14:47:52",
+  "run_time": "2026-12-25 16:28:55",
   "status": "READY",
   "progress": "全流程清洗審計合格，最新 [20261224] 快照已就緒提供更新！",
   "missing_dates": [
@@ -8,28 +8,24 @@
   ],
   "nodes": {
     "twse": {
-      "count": 1379,
-      "elapsed": 0.0,
+      "count": 1387,
       "status": "OK"
     },
     "tpex": {
-      "count": 1019,
-      "elapsed": 0.0,
+      "count": 1415,
       "status": "OK"
     },
     "chip": {
-      "count": 2398,
-      "elapsed": 0.0,
+      "count": 2184,
       "status": "OK"
     },
     "margin": {
-      "count": 2398,
-      "elapsed": 0.0,
+      "count": 2248,
       "status": "OK"
     },
     "indicators": {
       "count": 2408,
-      "elapsed": 79.79,
+      "elapsed": 50.37,
       "status": "OK"
     }
   },
@@ -140,14 +136,6 @@
     "zero_chip_count": 20,
     "zero_chip_samples": [
       {
-        "code": "00411A",
-        "name": "主動統一前沿科技"
-      },
-      {
-        "code": "006201",
-        "name": "元大富櫃50"
-      },
-      {
         "code": "00625K",
         "name": "富邦上証+R"
       },
@@ -172,58 +160,66 @@
         "name": "國泰美國道瓊+U"
       },
       {
-        "code": "00679B",
-        "name": "元大美債20年"
-      },
-      {
-        "code": "00687B",
-        "name": "國泰20年美債"
-      },
-      {
         "code": "00687C",
         "name": "國泰20年美債+櫃U"
       },
       {
-        "code": "00694B",
-        "name": "富邦美債1-3"
+        "code": "00736",
+        "name": "國泰新興市場"
       },
       {
-        "code": "00695B",
-        "name": "富邦美債7-10"
+        "code": "00749B",
+        "name": "凱基新興債10+"
       },
       {
-        "code": "00696B",
-        "name": "富邦美債20年"
+        "code": "00750B",
+        "name": "凱基科技債10+"
       },
       {
-        "code": "00697B",
-        "name": "元大美債7-10"
+        "code": "00758B",
+        "name": "復華能源債"
       },
       {
-        "code": "00719B",
-        "name": "元大美債1-3"
+        "code": "00759B",
+        "name": "復華製藥債"
       },
       {
-        "code": "00720B",
-        "name": "元大投資級公司債"
+        "code": "00771",
+        "name": "元大US高息特別股"
       },
       {
-        "code": "00722B",
-        "name": "群益投資級電信債"
+        "code": "00775B",
+        "name": "台新投等債15+"
       },
       {
-        "code": "00723B",
-        "name": "群益投資級科技債"
+        "code": "00777B",
+        "name": "凱基AAA至A公司債"
       },
       {
-        "code": "00724B",
-        "name": "群益投資級金融債"
+        "code": "00778B",
+        "name": "凱基金融債20+"
+      },
+      {
+        "code": "00779B",
+        "name": "凱基美債25+"
+      },
+      {
+        "code": "00781B",
+        "name": "國泰A級科技債"
+      },
+      {
+        "code": "00789B",
+        "name": "復華公司債A3"
+      },
+      {
+        "code": "00792B",
+        "name": "群益A級公司債"
       }
     ]
   },
   "target_date": "20261224",
-  "total_elapsed": 213.05,
-  "snapshot_size_kb": 477.6,
+  "total_elapsed": 128.44,
+  "snapshot_size_kb": 494.8,
   "recent_5_dates": [
     "20261218",
     "20261221",
@@ -231,9 +227,9 @@
     "20261223",
     "20261224"
   ],
-  "recent5d_size_kb": 728.9,
-  "next_scheduled_run": "2026/12/25 (週五) 16:30",
-  "next_scheduled_iso": "2026-12-25T16:30:00",
+  "recent5d_size_kb": 735.1,
+  "next_scheduled_run": "2026/12/25 (週五) 21:10",
+  "next_scheduled_iso": "2026-12-25T21:10:00",
   "schedule_times": [
     "14:40",
     "16:30",
