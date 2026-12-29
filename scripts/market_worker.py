@@ -306,12 +306,19 @@ def fetch_institutional_investors(target_date):
     twse_data = http_get_json(twse_url)
     if twse_data and (twse_data.get('stat') == 'OK' or 'data' in twse_data):
         rows = twse_data.get('data', []) if 'data' in twse_data else twse_data.get('tables', [{}])[0].get('data', [])
+        fields = twse_data.get('fields', []) if 'fields' in twse_data else twse_data.get('tables', [{}])[0].get('fields', [])
+        idx_f = next((i for i, f in enumerate(fields) if '外陸資買賣超股數' in str(f)), 4)
+        idx_fd = next((i for i, f in enumerate(fields) if '外資自營商買賣超股數' in str(f)), 7)
+        idx_s = next((i for i, f in enumerate(fields) if '投信買賣超股數' in str(f)), 10)
+        idx_d = next((i for i, f in enumerate(fields) if str(f).strip() == '自營商買賣超股數'), 11)
         for r in rows:
             code = str(r[0]).strip()
             if is_warrant_code(code): continue
-            fb = safe_int(r[4]) if len(r) > 4 else 0
-            sb = safe_int(r[7]) if len(r) > 7 else 0
-            db = safe_int(r[11]) if len(r) > 11 else (safe_int(r[10]) if len(r) > 10 else 0)
+            fb_main = safe_int(r[idx_f]) if len(r) > idx_f else 0
+            fb_dealer = safe_int(r[idx_fd]) if (idx_fd is not None and len(r) > idx_fd and idx_fd != idx_f) else 0
+            fb = fb_main + fb_dealer
+            sb = safe_int(r[idx_s]) if len(r) > idx_s else 0
+            db = safe_int(r[idx_d]) if len(r) > idx_d else (safe_int(r[11]) if len(r) > 11 else 0)
             chip_map[code] = {'foreign_buy': fb, 'sitc_buy': sb, 'dealers_buy': db}
             
     # 2. 上櫃法人 (3itrade)
