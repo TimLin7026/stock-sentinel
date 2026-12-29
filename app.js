@@ -41,7 +41,7 @@ createApp({
         };
 
         // ─── 系統版本資訊 ───
-        const appVersion = ref('v2.20261224.02');
+        const appVersion = ref('v2.20261229.01');
 
         // ─── 📱/🖥️ 設備方向智慧感應與自適應切換模組 ───
         let lastDetectedOrientation = null;
@@ -2839,6 +2839,16 @@ createApp({
                 return (sample && sample.length > 0) ? normDate(sample[sample.length - 1][0]) : '';
             };
 
+            // 0. 一次性數據修訂標記檢查 (確保曾快取舊版 0 投信資料的裝置自動重抓最新 120 日回補包)
+            const HISTORY_DATA_REV = '20261229_sitc_fix';
+            const needHistoryRevRefresh = (localStorage.getItem('sentinel_history_revision') !== HISTORY_DATA_REV);
+            if (needHistoryRevRefresh) {
+                stockHistoryCache = null;
+                if (window.localforage) {
+                    try { await localforage.removeItem('sentinel_market_history_60d'); } catch(e) {}
+                }
+            }
+
             // 1. 取得本地記憶體或 IndexedDB 合法底包
             let baseCache = null;
             if (isValidHistoryMap(stockHistoryCache)) {
@@ -2956,6 +2966,7 @@ createApp({
             }
 
             stockHistoryCache = await decompressGzip(histBuffer);
+            try { localStorage.setItem('sentinel_history_revision', HISTORY_DATA_REV); } catch(e) {}
             if (window.localforage) {
                 try {
                     await localforage.setItem('sentinel_market_history_60d', stockHistoryCache);
