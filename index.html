@@ -736,8 +736,38 @@
                     </div>
                 </div>
 
-                <!-- 雙核心直達卡片 (當 macroSubTab === 'signova' 時展示) -->
+                <!-- 友站直達卡片 (當 macroSubTab === 'signova' 時展示) -->
                 <div v-if="macroSubTab === 'signova'" class="grid grid-cols-1 gap-3.5">
+                    <!-- Top 1: 晨星 DayStar Brilliant - YouTube -->
+                    <a href="https://www.youtube.com/@DayStarBrilliant" target="_blank" rel="noopener noreferrer"
+                       class="group block p-4 rounded-2xl border transition-all duration-200 hover:shadow-lg active:scale-[0.99] relative overflow-hidden"
+                       :class="theme === 'dark' ? 'bg-gradient-to-br from-slate-900 via-rose-950/35 to-slate-900 border-rose-900/40 hover:border-rose-500/60' : 'bg-gradient-to-br from-white via-rose-50/35 to-red-50/40 border-rose-200 hover:border-rose-400 shadow-sm'">
+                        <div class="flex items-start justify-between">
+                            <div class="flex items-center space-x-3">
+                                <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-red-600 to-rose-500 flex items-center justify-center text-white shadow-md shadow-rose-500/20 group-hover:scale-110 transition-transform">
+                                    <i class="fa-brands fa-youtube text-xl"></i>
+                                </div>
+                                <div>
+                                    <h3 class="text-sm font-bold flex items-center space-x-1.5" :class="theme === 'dark' ? 'text-slate-100' : 'text-slate-800'">
+                                        <span>晨星 DayStar Brilliant - YouTube</span>
+                                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-400 group-hover:text-rose-400 transition-colors"></i>
+                                    </h3>
+                                    <p class="text-[11px] text-rose-500 dark:text-rose-400 font-medium mt-0.5">
+                                        YouTube 財經影音頻道・投資觀點與實戰解析
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-3 pt-3 border-t text-xs leading-relaxed" :class="theme === 'dark' ? 'border-slate-800 text-slate-300' : 'border-slate-100 text-slate-600'">
+                            直達「晨星 DayStar Brilliant」YouTube 官方頻道，掌握最新影音解盤、波段操作心法與投資策略分享。
+                        </div>
+                        <div class="mt-3 flex items-center space-x-2 text-[10px]">
+                            <span class="px-2 py-0.5 rounded-md border" :class="theme === 'dark' ? 'bg-slate-800/80 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'">YouTube 頻道</span>
+                            <span class="px-2 py-0.5 rounded-md border" :class="theme === 'dark' ? 'bg-slate-800/80 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'">影音解盤</span>
+                            <span class="px-2 py-0.5 rounded-md border" :class="theme === 'dark' ? 'bg-slate-800/80 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-600'">策略心法</span>
+                        </div>
+                    </a>
+
                     <!-- 卡片 1: 台股大盤情勢 ＆ AI 總評 -->
                     <a href="https://signova.tw/market" target="_blank" 
                        class="group block p-4 rounded-2xl border transition-all duration-200 hover:shadow-lg active:scale-[0.99] relative overflow-hidden"
@@ -4424,6 +4454,6 @@
     </div> <!-- 結束 #app -->
 
     <!-- 載入邏輯腳本 -->
-    <script src="app.js?v=2.20261229.01"></script>
+    <script src="app.js?v=2.20261231.01"></script>
 </body>
 </html>
